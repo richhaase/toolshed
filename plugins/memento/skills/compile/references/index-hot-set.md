@@ -88,11 +88,37 @@ a thin harness entrypoint and never receives a duplicate.
    Step 5.6 graph reports these pages as `not_current: true`; if the graph
    failed, read the page frontmatter.
 2. Find `<!-- HOT SET START -->` and `<!-- HOT SET END -->` in AGENTS.md.
-3. Include every pinned page, then fill by descending Last Updated. An explicit
-   pin may include a historical-only or not-current page; label its one-line
-   summary as historical or with its status. Never select a historical-only or
-   not-current page merely for recency. Cap at
-   five rows per entity type and about 20 rows total.
+3. Include every pinned page. An explicit pin may include a historical-only or
+   not-current page; label its one-line summary as historical or with its
+   status. Never select a historical-only or not-current page merely for
+   recency. Fill each entity type's remaining rows (five minus its pins) from
+   the eligible pages in this order:
+
+   1. `Last Updated`, newest first.
+   2. Newest active source, newest first. A source's day is its `date:`
+      frontmatter, else the leading date in its filename. A `THHMM` or
+      `THHMMSS` filename stamp adds a time only when the filename date equals
+      that day; otherwise the time is 00:00:00. Sources that are missing,
+      `status: superseded`, or `status: archived` do not count. File
+      modification time and Git history are never used.
+   3. In-degree from the Step 5.6 graph, highest first.
+   4. Slug, ascending.
+
+   Take the order from the helper; do not re-rank it:
+
+   ```bash
+   node ../_shared/scripts/build-graph --root "$MEMENTO_ROOT" --hot-set --json
+   ```
+
+   Each INDEX section reports `pinned`, `selected` (the fill rows, in order),
+   the full `ranked` list with every key, and `excluded` counts. The helper
+   applies the step 1 exclusions itself. If it exits nonzero, warn, rank by
+   hand with keys 1, 2, and 4, and say so in the compile report; this never
+   blocks a compile.
+
+   Cap at five rows per entity type and about 20 rows total. The helper applies
+   only the per-type cap. When trimming toward the total, drop rows only from
+   the bottom of a type's `selected` list.
 4. Render name, one-line summary, and wiki link using `templates.md`; replace
    only content between markers.
 5. If the Step 5.6 graph succeeded, compute rediscovery:

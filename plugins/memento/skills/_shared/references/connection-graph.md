@@ -43,6 +43,7 @@ build-graph [--root DIR] [--json]
             [--seed SLUG]           # cold pages within graph distance 1–2 of SLUG, staleness desc
             [--coupled SLUG]        # cold pages sharing a qualifying L3 source with SLUG (bibliographic coupling)
             [--rediscover [--exclude a,b,c] [--cold-days N] [--k N]]
+            [--hot-set [--per-type N]]  # ranked hot-set fill per INDEX section
             [--self-test]
 Exit: 0 ok · 64 usage · 2 runtime error.
 ```
@@ -66,6 +67,28 @@ take `--k` (default 2), **≤1 per entity type**. Ranking by staleness (not in-d
 is deliberate — ranking by connectedness would surface the least-forgotten hubs, the
 opposite of "knowledge the agent would not think to query."
 
+## Hot-set ranking (`--hot-set`)
+
+Ranks the recency fill for the `AGENTS.md` hot set so tied pages are never
+chosen by judgment. It reads `wiki/INDEX.md` for each row's section, the column
+headed `Last Updated`, and the `pinned:` list, then per section:
+
+- lists pinned pages under `pinned` (with `not_current` and `historical_only`
+  flags for labeling); each pin takes one of the `--per-type` rows (default 5);
+- drops not-current pages and pages with no active source (every `sources:`
+  entry missing, `superseded`, or `archived`), counted under `excluded`;
+- orders the rest by **`Last Updated` desc, newest active source desc,
+  `in_degree` desc, slug asc** and reports them as `ranked`, with the first
+  remaining rows as `selected`.
+
+Source time is the `date:` frontmatter day, else the leading filename date. A
+`THHMM`/`THHMMSS` filename stamp adds a time only when the filename date equals
+that day; a date-only source counts as 00:00:00, so a timed session outranks a
+same-day dated sync. Projection sources count here, unlike in staleness. File
+modification time and Git history are never read, so the order is the same in
+every clone. Slugs compare by code point. Pages absent from INDEX are listed
+under `missing_from_index`. No total cap is applied.
+
 ## How the two goals are served
 
 - **Connection graph (agent traversal):** the only always-resident affordance is the
@@ -85,5 +108,6 @@ opposite of "knowledge the agent would not think to query."
 
 `build-graph --self-test` builds a fixture Memento and asserts the in-degree,
 code-fence exclusion, historical-section exclusion (default + registry), Key-Decisions
-inclusion, projection exclusion, staleness, and backlink behavior. A gate you can't
+inclusion, projection exclusion, staleness, backlink behavior, and each hot-set
+ranking key and exclusion. A gate you can't
 trust to fail is worse than none — run it if you suspect the parser is wrong.

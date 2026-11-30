@@ -301,7 +301,10 @@ never emit compile-run HTML comments.
 
 Regenerate only the HOT SET marker region in canonical `AGENTS.md`; never copy
 it into thin `CLAUDE.md`. Include all pins, then recent pages, capped at five
-per type and about 20 total. A page whose own `status:` marks it retired,
+per type and about 20 total. Take the recency order from
+`build-graph --hot-set`, which breaks `Last Updated` ties by newest active
+source, then in-degree, then slug; never choose among tied pages by judgment.
+A page whose own `status:` marks it retired,
 closed, or otherwise not current enters only by pin, never by recency or
 rediscovery. Rediscovery adds at most two graph picks without
 consuming those caps. Keep its nested markers balanced or omit the block, and
