@@ -47,7 +47,7 @@ build-graph [--root DIR] [--json]
 Exit: 0 ok · 64 usage · 2 runtime error.
 ```
 
-Default (no query flag) emits the full graph: every page with `in_degree`, `inbound`,
+Default (no query flag) emits the full graph: every page with `not_current`, `in_degree`, `inbound`,
 `outbound`, `last_source_date`, `qualifying_sources`, `staleness_days`, `cold`, plus
 `unresolved_targets` and `edges_total`.
 
@@ -56,7 +56,11 @@ Default (no query flag) emits the full graph: every page with `in_degree`, `inbo
 A candidate must: have ≥1 active, non-projection, dated source · be cold
 (`staleness_days > --cold-days`, default 60) · have `in_degree ≥ 1` (advisory floor —
 errs safe: a false-orphan from incomplete cross-linking is silently not surfaced,
-never wrongly surfaced) · not be in `--exclude` (compile passes pinned ∪ recency
+never wrongly surfaced) · not be not-current (own `status:` frontmatter whose
+leading word is `retired`, `archived`, `deprecated`, `superseded`, `completed`,
+`closed`, `cancelled`, `canceled`, `abandoned`, or `inactive`; reported as
+`not_current` in the default graph output and counted under
+`excluded.not_current`) · not be in `--exclude` (compile passes pinned ∪ recency
 hot set ∪ `rediscovery_recent`). Survivors rank by **`staleness_days` desc, slug asc**;
 take `--k` (default 2), **≤1 per entity type**. Ranking by staleness (not in-degree)
 is deliberate — ranking by connectedness would surface the least-forgotten hubs, the

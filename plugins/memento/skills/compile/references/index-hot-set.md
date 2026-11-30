@@ -81,10 +81,17 @@ a thin harness entrypoint and never receives a duplicate.
    For automatic recency selection, retain only pages whose `sources:`
    frontmatter resolves to at least one current active source. A page with no
    active evidence is historical-only even if this compile just updated it.
+   Also drop from automatic selection any page whose own `status:` frontmatter
+   begins with a not-current value (`retired`, `archived`, `deprecated`,
+   `superseded`, `completed`, `closed`, `cancelled`, `canceled`, `abandoned`,
+   `inactive`), matched on the leading word, so `closed-won` stays current. The
+   Step 5.6 graph reports these pages as `not_current: true`; if the graph
+   failed, read the page frontmatter.
 2. Find `<!-- HOT SET START -->` and `<!-- HOT SET END -->` in AGENTS.md.
 3. Include every pinned page, then fill by descending Last Updated. An explicit
-   pin may include a historical-only page; label its one-line summary as
-   historical. Never select a historical-only page merely for recency. Cap at
+   pin may include a historical-only or not-current page; label its one-line
+   summary as historical or with its status. Never select a historical-only or
+   not-current page merely for recency. Cap at
    five rows per entity type and about 20 rows total.
 4. Render name, one-line summary, and wiki link using `templates.md`; replace
    only content between markers.
@@ -96,7 +103,8 @@ a thin harness entrypoint and never receives a duplicate.
    ```
 
    `$EXCLUDE` is pinned slugs plus recency-hot-set slugs plus
-   `rediscovery_recent`. Render at most two picks and at most one per type,
+   `rediscovery_recent`. The helper never picks a not-current page. Render at
+   most two picks and at most one per type,
    between balanced `<!-- REDISCOVERY START/END -->` markers nested inside the
    hot set. Each row contains name, why surfaced, and wiki path.
 6. Rediscovery is additive headroom: it never consumes the per-type or total
