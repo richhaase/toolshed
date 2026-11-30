@@ -301,7 +301,9 @@ never emit compile-run HTML comments.
 
 Regenerate only the HOT SET marker region in canonical `AGENTS.md`; never copy
 it into thin `CLAUDE.md`. Include all pins, then recent pages, capped at five
-per type and about 20 total. Rediscovery adds at most two graph picks without
+per type and about 20 total. A page whose own `status:` marks it retired,
+closed, or otherwise not current enters only by pin, never by recency or
+rediscovery. Rediscovery adds at most two graph picks without
 consuming those caps. Keep its nested markers balanced or omit the block, and
 advance the four-entry rotation cursor as the reference specifies.
 

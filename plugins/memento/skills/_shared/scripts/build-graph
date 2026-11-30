@@ -7,6 +7,7 @@ const cp = require('child_process');
 const os = require('os');
 
 const DEFAULT_HISTORICAL = ['history', 'historical', 'correction', 'recent activity', 'activity log', 'changelog', 'archive', 'superseded'];
+const NOT_CURRENT_STATUSES = ['retired', 'archived', 'deprecated', 'superseded', 'completed', 'closed', 'cancelled', 'canceled', 'abandoned', 'inactive'];
 
 const argv = process.argv.slice(2);
 const opt = {
@@ -124,6 +125,11 @@ function parseFrontmatter(fmLines) {
   return fm;
 }
 
+function isNotCurrent(status) {
+  const m = String(status || '').toLowerCase().match(/^[a-z-]+/);
+  return m ? NOT_CURRENT_STATUSES.includes(m[0]) : false;
+}
+
 function normalizeHeading(h) {
   return String(h).toLowerCase().replace(/[.:;,)\]]+$/, '').replace(/\s+/g, ' ').trim();
 }
@@ -193,6 +199,7 @@ function buildGraph(root) {
       slug,
       file: path.relative(root, f),
       type: fm.type,
+      notCurrent: isNotCurrent(fm.status),
       related: fm.related,
       sources: fm.sources,
       bodyEdges,
@@ -270,6 +277,7 @@ function pageRecords(graph, root, today) {
     recs.push({
       slug,
       type: p.type,
+      not_current: p.notCurrent,
       in_degree: graph.inbound.get(slug).size,
       inbound: [...graph.inbound.get(slug)].sort(),
       outbound: [...graph.outbound.get(slug)].sort(),
@@ -285,10 +293,11 @@ function pageRecords(graph, root, today) {
 
 function rediscover(graph, root, today, exclude, coldDays, k) {
   const excludeSet = new Set(exclude);
-  const excluded = { in_exclude_set: 0, no_qualifying_source: 0, not_cold: 0, orphan: 0 };
+  const excluded = { in_exclude_set: 0, not_current: 0, no_qualifying_source: 0, not_cold: 0, orphan: 0 };
   const candidates = [];
   for (const [slug, p] of graph.pages) {
     if (excludeSet.has(slug)) { excluded.in_exclude_set++; continue; }
+    if (p.notCurrent) { excluded.not_current++; continue; }
     const st = staleness(root, p, today);
     if (st.datedQualifying === 0 || st.days == null) { excluded.no_qualifying_source++; continue; }
     if (st.days <= coldDays) { excluded.not_cold++; continue; }
@@ -378,6 +387,7 @@ function selfTest() {
 
   mk('AGENTS.md', '# Memory Base\n\n## Entity Types\n\n### topics\n- **historical_sections:** Postmortems\n');
   mk('sources/notes/old.md', '---\ndate: ' + old + '\n---\nold\n');
+  mk('sources/notes/old-status.md', '---\ndate: ' + old + '\n---\nold status\n');
   mk('sources/notes/new.md', '---\ndate: ' + today + '\n---\nnew\n');
   mk('sources/syncs/github/proj.md', '---\ndate: ' + old + '\ncache: projection\nsource_of_truth: github\n---\nproj\n');
 
@@ -391,6 +401,9 @@ function selfTest() {
   mk('wiki/topics/post.md', '---\ntitle: Post\ntype: topics\nsources:\n  - sources/notes/new.md\n---\n\n# Post\n\n## Postmortems\nRef [[beta]].\n');
   mk('wiki/topics/proj.md', '---\ntitle: Proj\ntype: topics\nsources:\n  - sources/syncs/github/proj.md\n---\n\n# Proj\n');
   mk('wiki/topics/zeta.md', '---\ntitle: Zeta\ntype: topics\nsources:\n  - sources/notes/old.md\n---\n\n# Zeta\n');
+  mk('wiki/topics/linker.md', '---\ntitle: Linker\ntype: topics\nsources:\n  - sources/notes/new.md\n---\n\n# Linker\n\n## Overview\nSee [[gone]] and [[won]].\n');
+  mk('wiki/skills/gone.md', '---\ntitle: Gone\ntype: skills\nstatus: retired 2020-01-01 (note)\nsources:\n  - sources/notes/old-status.md\n---\n\n# Gone\n');
+  mk('wiki/customers/won.md', '---\ntitle: Won\ntype: customers\nstatus: closed-won\nsources:\n  - sources/notes/old-status.md\n---\n\n# Won\n');
 
   const graph = buildGraph(dir);
   const indeg = s => graph.inbound.get(s).size;
@@ -406,7 +419,10 @@ function selfTest() {
   checks.push(['rediscover picks beta (cold + in_degree>=1)', pickSlugs.includes('beta')]);
   checks.push(['rediscover excludes proj (projection-only, no qualifying source)', !pickSlugs.includes('proj')]);
   checks.push(['rediscover excludes gamma (recent, not cold)', !pickSlugs.includes('gamma')]);
-  checks.push(['rediscover <=1 per type yields a single topics pick', r.picks.length === 1]);
+  checks.push(['rediscover <=1 per type yields a single topics pick', r.picks.filter(p => p.type === 'topics').length === 1]);
+  checks.push(['rediscover excludes gone (cold + linked, status begins with retired)', !pickSlugs.includes('gone') && r.excluded.not_current === 1]);
+  checks.push(['rediscover keeps won eligible (closed-won is not a not-current status)', pickSlugs.includes('won')]);
+  checks.push(['graph records flag gone as not_current and won as current', pageRecords(graph, dir, today).filter(x => x.not_current).map(x => x.slug).join(',') === 'gone']);
 
   const st = staleness(dir, graph.pages.get('beta'), today);
   checks.push(['beta staleness derives from old qualifying source date', st.last === old && st.days != null && st.days > opt.coldDays]);
