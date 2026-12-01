@@ -33,8 +33,9 @@ replace (`paths`), or import (`import_native`).
 
 Saving sources clears previously collected evidence. Verify the selection with
 `list_sources`. On conflict, reread and reconcile.
-For fresh history, call `refresh_sources` once unless `read_board` shows an
-in-flight history refresh; allow up to 150 seconds and report coverage gaps.
+For fresh history, call `refresh_sources` once; it joins a collection already
+running for the current sources. Allow up to 150 seconds and report coverage
+gaps.
 Opening a board also collects in the background when the collection is missing
 or over six hours old; `BIGBOARD_AUTO_REFRESH=0` in the server environment
 keeps refreshes manual.

@@ -167,10 +167,11 @@ test("a configuration change rejects an in-flight old refresh", async (t) => {
   data.delayGit(async () => { started(); await waiting; });
   const refresh = store.refresh();
   await entered;
-  await assert.rejects(store.refresh(), code("refresh_in_progress"));
+  const joined = store.refresh();
   await store.configure([repos[1].path], false, configuration.revision);
   release();
   await assert.rejects(refresh, code("refresh_superseded"));
+  await assert.rejects(joined, code("refresh_superseded"));
   const board = await store.open();
   assert.equal(board.collectedAt, null);
   assert.deepEqual(board.configuration.repositories, [repos[1].id]);
@@ -625,4 +626,50 @@ test("People can rank by lines changed with their own cursor and previous-period
   assert.equal(new Set([...byLines.people, ...next.people].map(person => person.id)).size, 32);
   await assert.rejects(store.people(board.boardId, board.snapshotId, byLines.nextCursor!), code("invalid_cursor"));
   await assert.rejects(store.people(board.boardId, board.snapshotId, byCommits.nextCursor!, "lines"), code("invalid_cursor"));
+});
+
+test("a second refresh joins the one already collecting the same sources and hears its progress", async t => {
+  const { store, data } = await installation(t);
+  await store.configure(undefined, true, 0);
+  const gate = deferred();
+  const entered = deferred();
+  data.delayGit(async () => { entered.resolve(); await gate.promise; });
+  const first = store.refresh();
+  await entered.promise;
+  const heard: number[] = [];
+  const second = store.refresh(undefined, progress => { heard.push(progress.git.completedRepositories); });
+  assert.equal(store.refreshIfStale(), false);
+  gate.resolve();
+  const [original, joined] = await Promise.all([first, second]);
+  assert.equal(original.joined, undefined);
+  assert.equal(joined.joined, true);
+  assert.equal(joined.collectionId, original.collectionId);
+  assert.equal(data.calls.git, 2);
+  assert.deepEqual(heard.filter((value, index) => heard.indexOf(value) === index), [1, 2]);
+  data.delayGit(async () => {});
+  const later = await store.refresh();
+  assert.equal(later.joined, undefined);
+  assert.notEqual(later.collectionId, original.collectionId);
+  assert.equal(data.calls.git, 4);
+});
+
+test("a refresh after a source change starts fresh instead of joining a doomed one", async t => {
+  const { store, data } = await installation(t);
+  const configuration = await store.configure([repos[0].path], false, 0);
+  const gate = deferred();
+  const entered = deferred();
+  data.delayGit(async () => { entered.resolve(); await gate.promise; });
+  const doomed = store.refresh();
+  await entered.promise;
+  await store.configure([repos[1].path], false, configuration.revision);
+  data.delayGit(async () => {});
+  const fresh = await store.refresh();
+  assert.equal(fresh.joined, undefined);
+  assert.equal(fresh.repositoryCount, 1);
+  gate.resolve();
+  await assert.rejects(doomed, code("refresh_superseded"));
+  const board = await store.open();
+  assert.deepEqual(board.configuration.repositories, [repos[1].id]);
+  assert.equal(board.refresh?.status, "complete");
+  assert.notEqual(board.collectedAt, null);
 });

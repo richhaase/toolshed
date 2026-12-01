@@ -23,7 +23,9 @@ interface Dependencies {
   discoverRepositories?: typeof discoverRepositories;
   collectGitHistory?: typeof collectGitHistory;
 }
-export interface RefreshResult { collectionId: string; collectedAt: string; configurationRevision: number; repositoryCount: number; complete: boolean; note: string }
+type ProgressListener = (progress: RefreshProgress) => void;
+interface RefreshRun { revision: number; listeners: Set<ProgressListener>; result: Promise<RefreshResult> }
+export interface RefreshResult { joined?: true; collectionId: string; collectedAt: string; configurationRevision: number; repositoryCount: number; complete: boolean; note: string }
 
 function stateDirectory(): string {
   const configuredBase = process.env.XDG_STATE_HOME;
@@ -32,7 +34,7 @@ function stateDirectory(): string {
 }
 export class BoardStore {
   private database?: DatabaseSync;
-  private refreshing = false;
+  private run: RefreshRun | null = null;
   private deps: Required<Dependencies>;
 
   constructor(public readonly directory = stateDirectory(), dependencies: Dependencies = {}) {
@@ -111,8 +113,20 @@ export class BoardStore {
     } catch (error) { this.db().exec("ROLLBACK"); throw error; }
     return configuration;
   }
-  async refresh(signal?: AbortSignal, onProgress?: (progress: RefreshProgress) => void): Promise<RefreshResult> {
-    if (this.refreshing) throw new BoardError("refresh_in_progress", "A source refresh is already running. Read the board after it finishes.");
+  async refresh(signal?: AbortSignal, onProgress?: ProgressListener): Promise<RefreshResult> {
+    const active = this.run;
+    if (active && active.revision === this.sources().revision) {
+      if (onProgress) active.listeners.add(onProgress);
+      try { return { ...await active.result, joined: true }; }
+      finally { if (onProgress) active.listeners.delete(onProgress); }
+    }
+    const run: RefreshRun = { revision: this.sources().revision, listeners: new Set(onProgress ? [onProgress] : []), result: Promise.resolve(null as never) };
+    run.result = this.collect(run, signal);
+    this.run = run;
+    try { return await run.result; }
+    finally { if (this.run === run) this.run = null; }
+  }
+  private async collect(run: RefreshRun, signal?: AbortSignal): Promise<RefreshResult> {
     const configuration = this.sources();
     if (!configuration.repositories.length) throw new BoardError("sources_required", "Configure repository paths or import the native BigBoard selection before refreshing.");
     const until = this.deps.now().toISOString();
@@ -130,8 +144,10 @@ export class BoardStore {
     const since = new Date(Date.parse(until) - COLLECTION_DAYS * DAY).toISOString();
     const boundedSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(150_000)]) : AbortSignal.timeout(150_000);
     const notifyProgress = () => {
-      try { onProgress?.({ ...progress, git: { ...progress.git } }); }
-      catch {}
+      for (const listener of run.listeners) {
+        try { listener({ ...progress, git: { ...progress.git } }); }
+        catch {}
+      }
     };
     const publishProgress = () => {
       progress.updatedAt = this.deps.now().toISOString();
@@ -145,7 +161,6 @@ export class BoardStore {
       progress.finishedAt = this.deps.now().toISOString();
       publishProgress();
     };
-    this.refreshing = true;
     notifyProgress();
     try {
       const git: GitCollectionResult[] = [];
@@ -174,7 +189,7 @@ export class BoardStore {
       finishProgress(signal?.aborted ? "cancelled" : "failed", error instanceof BoardError && error.code === "refresh_superseded" ? "Refresh was superseded by newer source settings or another refresh." : signal?.aborted ? "Source refresh was cancelled. Previous Git evidence remains available." : boundedSignal.aborted ? "Source refresh timed out. Previous Git evidence remains available." : "Source refresh could not finish. Check source coverage and retry.");
       if (error instanceof BoardError) throw error;
       throw new BoardError("refresh_cancelled", "Source refresh was cancelled or timed out. Previous Git evidence remains available.");
-    } finally { this.refreshing = false; }
+    }
   }
   private progress(state: unknown): RefreshProgress | null {
     if (state === null) return null;
@@ -270,7 +285,7 @@ export class BoardStore {
     }
   }
   refreshIfStale(): boolean {
-    if (this.refreshing || process.env.BIGBOARD_AUTO_REFRESH === "0") return false;
+    if (this.run || process.env.BIGBOARD_AUTO_REFRESH === "0") return false;
     const { configuration, collection, refresh } = this.workspace();
     const now = this.deps.now().getTime();
     if (!configuration.repositories.length || refresh?.status === "running") return false;
