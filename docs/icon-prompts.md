@@ -20,22 +20,11 @@ skill also declares `icon_small` and `icon_large` in `agents/openai.yaml`, using
 the generated skill title. Codex's [plugin asset resolver](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/skills/src/interface.rs)
 supports these paths when they resolve inside the plugin's `assets` directory.
 
-BigBoard additionally embeds its PNG as a data URI in the self-contained MCP
-app HTML and server bundle. The rendered app uses it directly; MCP icon
-metadata makes it available to hosts that display server or UI-resource icons.
-The pinned SDK's high-level tool registration does not forward tool icons, so
-BigBoard does not add an unsupported tool-icon field. The
-[MCP icon schema](https://modelcontextprotocol.io/specification/2025-11-25/schema#icon)
-supports PNG data URIs, so these icons need no external image request or local
-file URL. Host-controlled card headers can still choose a generic fallback.
-
 Claude Code's [manifest reference](https://code.claude.com/docs/en/plugins-reference#directory-listing-fields)
 documents `icon` as an Anthropic directory-listing field and states that
 Claude Code ignores it at load time. Toolshed does not add unsupported desktop
-icon fields to Claude manifests. The MCP app's embedded image can render in a
-Claude desktop host with MCP Apps support; skill-chip and card-header artwork
-depends on that host's support. Protocol and bundle checks do not establish
-that a desktop host has rendered a particular icon.
+icon fields to Claude manifests. Skill-chip and card-header artwork depends
+on the host's support.
 
 ## Toolshed
 
@@ -54,15 +43,6 @@ Use case: logo-brand. Generate one finished square plugin icon, a sibling of the
 ## Ostrich
 
 Use case: logo-brand. Generate one finished square plugin icon, a sibling of the supplied Memento book icon. The supplied image is STYLE REFERENCE ONLY, not a subject to copy. Match its charming chunky illustrated badge style, bold rounded dark-brown outlines, simple shapes, warm restrained solid colors, subtle tactile finish, and optical weight. One large centered coherent symbol, about 68 percent canvas occupancy, generous even padding. Square canvas. True transparent background outside the symbol, no checkerboard painted into the image. Designed to stay recognizable at 32px. No words, letters, numbers, labels, wordmark, sparkles, mockup, outer tile frame, busy details, or surrounding decorative objects. Output a single actual icon asset, not a grid. Plugin: Ostrich, a playful five-to-ten-minute distraction. Subject: an unmistakable cartoon ostrich with a plump charcoal-black and cream feathered body, two long peach-colored legs with splayed feet, and one long peach neck curving down into a tiny golden-sand mound so its head is completely buried. Side view, cheerful and lightly absurd, anatomically coherent with exactly two legs and one long neck. One simple cream wing patch and a tiny lifted tail. Large body, clear curved neck, minimal sand mound: no landscape, desert, sun, plants, or extra props. The whole bird and mound form one compact strong silhouette. Make the ostrich charming rather than distressed.
-
-## BigBoard
-
-Uses the Memento and Actuary icons as style references. The selected concept is
-an activity easel.
-
-Use case: logo-brand / style-transfer. Create one BigBoard plugin icon by replacing the subject of the supplied reference icons while matching their established Toolshed illustration style. The two input images are STYLE REFERENCES ONLY, not subjects to combine. Match their chunky friendly illustrated enamel-badge character, thick consistent rounded dark-brown outlines, restrained warm cream and gold, muted teal, rust-colored wood, subtle tactile shading, optical weight, and slightly handmade rounded geometry. This is a sibling in the same icon family, not a new branding style.
-Asset type: square plugin icon, one centered coherent physical object, filling about 68–72 percent of the canvas with generous even transparent padding. Keep the complete silhouette inside the canvas. The final icon must stay recognizable at 32 pixels. True transparent alpha background outside the symbol; no black, white, colored, or checkerboard background painted behind it. No enclosing app tile, border around the canvas, glow, cast shadow, photorealism, shiny 3D, scenery, people, words, letters, numbers, labels, watermark, decorative sparkles, tiny UI elements, or presentation sheet. Output one actual high-resolution transparent icon asset only.
-Subject: one compact freestanding briefing board on a sturdy simple rust-wood easel. A broad landscape warm-cream board face in a substantial muted-teal rounded frame, with just three large simple rising activity bars: teal, warm gold, and rust. Use strong simple bar silhouettes and no axes or gridlines. The rust-wood easel has two clear visible legs and a short central upright behind the board, mechanically plausible, no extra objects. One small gold joint or knob is sufficient. Near front view with a tiny hint of perspective. The board itself should dominate, while the easel gives a distinct workshop-object silhouette. Communicate a big visual overview of repository activity.
 
 ## Docent
 

@@ -57,7 +57,6 @@ codex plugin marketplace add .          # Smoke-test Codex marketplace discovery
 bash scripts/validate-manifests.sh       # Validate both harness surfaces + skills
 node scripts/privacy-scan --self-test    # Prove privacy detectors still fire
 node scripts/privacy-scan                # Scan the tracked public tree
-(cd plugins/bigboard && fnm exec npm run check) # Build and test BigBoard
 ```
 
 ## Adding a plugin
@@ -115,9 +114,6 @@ bodies after `/plugin update` (Claude) or a Codex marketplace refresh.
 If a plugin gains a new harness manifest later, this rule extends to it —
 keep all per-harness `plugin.json` versions identical for a given release.
 
-BigBoard also has bundled runtime artifacts and package versions; follow its
-[development instructions](plugins/bigboard/AGENTS.md) when changing that plugin.
-
 README and LICENSE edits don't need a bump.
 
 ### Local validation (enable once per clone)
@@ -152,14 +148,6 @@ the explicit validation and privacy commands required by the workflow above.
   prompts to widen a quality-ranked candidate pool, and delivers one coherent,
   self-contained five-to-ten-minute tangent. Learns broad preferences through a bounded
   ledger without retaining the work context that prompted the escape.
-
-- **bigboard** — Activity charts commits or lines changed from configured local
-  clones, with per-repository rhythm and most-changed areas. People groups
-  commits by Git contributor. `explore` opens and discusses boards and
-  summarizes activity in one call, and `configure` discovers clones and changes
-  sources and per-board filters.
-  See the [plugin guide](plugins/bigboard/README.md) and
-  [plugin instructions](plugins/bigboard/AGENTS.md).
 - **docent** — Narrated walkthrough videos that explain software
   (`walkthrough`). Three modes: a change walkthrough of a branch, pull request
   or release (before and after), a tour of a whole web app or CLI, and a deep
@@ -185,7 +173,7 @@ the explicit validation and privacy commands required by the workflow above.
   available and degrade cleanly when no delegation surface exists.
 - Reuse packaged plugin icons through supported host metadata; keep rendering
   claims specific to observed hosts. See the [desktop icon guide](docs/icon-prompts.md#desktop-icon-surfaces)
-  for shared skill assets and embedded MCP app artwork.
+  for shared skill assets.
 
 ## Public-repo hygiene
 

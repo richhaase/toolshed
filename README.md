@@ -41,7 +41,6 @@ codex plugin marketplace add richhaase/toolshed
 codex plugin add memento@toolshed
 codex plugin add actuary@toolshed
 codex plugin add ostrich@toolshed
-codex plugin add bigboard@toolshed
 codex plugin add docent@toolshed
 ```
 
@@ -64,10 +63,7 @@ available and falls back to `grep`.
 
 The host agent may use its own configured tools for workflow steps, including
 network access described by a skill. Bundled helper scripts do not install
-packages or make network requests on their own. BigBoard includes a local MCP
-server that reads Git history from your selected local clones. It requires
-Node.js 24 or later, Git, and a host with MCP Apps support for the visual board.
-See the [BigBoard guide](plugins/bigboard/).
+packages or make network requests on their own.
 
 ## Plugins
 
@@ -103,16 +99,6 @@ self-contained five-to-ten-minute diversion. It learns broad preferences
 through a bounded ledger without retaining the work context that prompted the
 break.
 
-### <img src="plugins/bigboard/assets/icon.png" width="48" height="48" align="middle" alt=""> [BigBoard](plugins/bigboard/) — Repository Activity and Contributors
-
-Activity charts commits or lines changed from your selected repositories, with
-per-repository rhythm and most-changed areas. People ranks contributors by
-commit count and flags new ones. Use `bigboard:explore` to open a board,
-inspect the commits for an interval or person, or get a one-call summary of
-what happened. Use `bigboard:configure` to find clones, choose sources, and set
-viewing filters.
-The original native app repository is archived. Future development lives here.
-
 ### <img src="plugins/docent/assets/icon.png" width="48" height="48" align="middle" alt=""> [Docent](plugins/docent/) — Narrated Walkthrough Videos
 
 The `walkthrough` skill explains software with a short narrated video, in three
@@ -136,8 +122,7 @@ Keep plugin behavior in `SKILL.md`; keep wrappers thin. For Memento consumer rep
 `AGENTS.md` is the canonical shared context and vendor entrypoints should only
 adapt their harness to it.
 
-Plugin and skill icons reuse packaged assets. BigBoard also embeds its artwork
-in the app bundle and MCP server metadata. See the [desktop icon guide](docs/icon-prompts.md#desktop-icon-surfaces)
+Plugin and skill icons reuse packaged assets. See the [desktop icon guide](docs/icon-prompts.md#desktop-icon-surfaces)
 for supported surfaces and host limitations.
 
 ## License
