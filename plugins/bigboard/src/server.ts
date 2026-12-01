@@ -107,9 +107,9 @@ export function createBigboardServer(html: string, store: BoardStore): McpServer
     inputSchema: z.strictObject({ board_id: boardId, snapshot_id: z.string(), bucket_start: z.string().optional(), person_id: z.string().min(1).max(8192).optional(), cursor: z.string().optional() }), annotations, _meta: { ui: { visibility: ["model", "app"] } },
   }, ({ board_id, snapshot_id, bucket_start, cursor, person_id }) => result(() => store.evidence(board_id, snapshot_id, bucket_start, cursor, person_id), evidenceText));
   server.registerTool("query_people", {
-    title: "Inspect BigBoard people", description: "Page contributors for an exact snapshot. Groups commits and known line counts within the board period by mailmapped author email. Pass a contributor's id as person_id to query_evidence. Reuse nextCursor to read more contributors from the same snapshot.",
-    inputSchema: z.strictObject({ board_id: boardId, snapshot_id: z.string(), cursor: z.string().optional() }), annotations, _meta: { ui: { visibility: ["model", "app"] } },
-  }, ({ board_id, snapshot_id, cursor }) => result(() => store.people(board_id, snapshot_id, cursor), peopleText));
+    title: "Inspect BigBoard people", description: "Page contributors for an exact snapshot. Groups commits and known line counts within the board period by mailmapped author email, ranked by commits or, with sort:lines, by lines added plus removed. Pass a contributor's id as person_id to query_evidence. Reuse nextCursor with the same snapshot and sort to read more contributors.",
+    inputSchema: z.strictObject({ board_id: boardId, snapshot_id: z.string(), cursor: z.string().optional(), sort: z.enum(["commits", "lines"]).optional() }), annotations, _meta: { ui: { visibility: ["model", "app"] } },
+  }, ({ board_id, snapshot_id, cursor, sort }) => result(() => store.people(board_id, snapshot_id, cursor, sort), peopleText));
   server.registerTool("query_areas", {
     title: "Inspect BigBoard areas", description: "List the most-changed top-level areas (repository plus leading directories) for an exact board snapshot, counted from up to 25 paths per commit.",
     inputSchema: z.strictObject({ board_id: boardId, snapshot_id: z.string() }), annotations, _meta: { ui: { visibility: ["model", "app"] } },

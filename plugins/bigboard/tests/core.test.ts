@@ -598,3 +598,31 @@ test("opening collects in the background only when the collection is missing or 
     assert.equal(data.calls.git, 4);
   }
 });
+
+test("People can rank by lines changed with their own cursor and previous-period lines", async t => {
+  const { store, data } = await installation(t);
+  const at = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+  data.setRecords([
+    ...Array.from({ length: 3 }, (_, index) => ({ ...commit(repos[0].id, index, at(1 + index)), email: "frequent@example.invalid", additions: 1, deletions: 0 })),
+    { ...commit(repos[0].id, 10, at(2)), email: "heavy@example.invalid", additions: 500, deletions: 100 },
+    { ...commit(repos[0].id, 11, at(9)), email: "heavy@example.invalid", additions: 40, deletions: 2 },
+    ...Array.from({ length: 30 }, (_, index) => ({ ...commit(repos[1].id, 100 + index, at(3)), email: `other-${String(index).padStart(2, "0")}@example.invalid`, additions: 5, deletions: 0 })),
+  ]);
+  await store.configure(undefined, true, 0);
+  await store.refresh();
+  const opened = await store.open();
+  const board = await store.update(opened.boardId, opened.revision, { compare: true });
+  const byCommits = await store.people(board.boardId, board.snapshotId);
+  assert.equal(byCommits.people[0].identity, "frequent@example.invalid");
+  const byLines = await store.people(board.boardId, board.snapshotId, undefined, "lines");
+  assert.deepEqual(byLines.people.slice(0, 2).map(person => person.identity), ["heavy@example.invalid", "other-00@example.invalid"]);
+  const heavy = byLines.people[0];
+  assert.deepEqual([heavy.previousCommits, heavy.previousAdditions, heavy.previousDeletions], [1, 40, 2]);
+  assert.equal(heavy.lineSeries!.reduce((sum, value) => sum + value, 0), 600);
+  assert.ok(byLines.nextCursor);
+  const next = await store.people(board.boardId, board.snapshotId, byLines.nextCursor!, "lines");
+  assert.equal(next.people.at(-1)!.identity, "frequent@example.invalid");
+  assert.equal(new Set([...byLines.people, ...next.people].map(person => person.id)).size, 32);
+  await assert.rejects(store.people(board.boardId, board.snapshotId, byLines.nextCursor!), code("invalid_cursor"));
+  await assert.rejects(store.people(board.boardId, board.snapshotId, byCommits.nextCursor!, "lines"), code("invalid_cursor"));
+});

@@ -1,6 +1,6 @@
 import { BoardError } from "./errors";
 import { MAX_EVIDENCE_FILES, PERIOD_DAYS } from "./shared";
-import type { ActivityDigest, ActivityRecord, AreaTotal, AreasResult, BoardHighlight, BucketInterval, BoardQuery, BoardSnapshot, EvidenceResult, PanelWorkspace, PeopleResult, PersonSummary, RefreshProgress, RepositoryCoverage, RepositoryTotal } from "./shared";
+import type { BoardMetric, ActivityDigest, ActivityRecord, AreaTotal, AreasResult, BoardHighlight, BucketInterval, BoardQuery, BoardSnapshot, EvidenceResult, PanelWorkspace, PeopleResult, PersonSummary, RefreshProgress, RepositoryCoverage, RepositoryTotal } from "./shared";
 
 const DAY = 86_400_000;
 const PAGE_SIZE = 25;
@@ -133,7 +133,7 @@ function summarizePeople(query: BoardQuery, workspace: PanelWorkspace, until: st
     const id = gitPersonId(record);
     let person = people.get(id);
     if (!person) {
-      person = { id, name: record.contributor, identity: record.email || "Email unavailable", commits: 0, previousCommits: null, additions: 0, deletions: 0, unknownLineCommits: 0, repositories: [], series: edges.map(() => 0), lastCommitAt: record.timestamp, newInPeriod: null };
+      person = { id, name: record.contributor, identity: record.email || "Email unavailable", commits: 0, previousCommits: null, additions: 0, deletions: 0, unknownLineCommits: 0, repositories: [], series: edges.map(() => 0), lineSeries: edges.map(() => 0), previousAdditions: null, previousDeletions: null, lastCommitAt: record.timestamp, newInPeriod: null };
       people.set(id, person);
     }
     if (!person.repositories.includes(record.repository)) person.repositories.push(record.repository);
@@ -143,12 +143,17 @@ function summarizePeople(query: BoardQuery, workspace: PanelWorkspace, until: st
     person.deletions += record.deletions ?? 0;
     person.unknownLineCommits += Number(record.additions === null || record.deletions === null);
     const index = bucketIndex(edges, interval, record.timestamp);
-    if (index >= 0) person.series![index] += 1;
+    if (index >= 0) { person.series![index] += 1; person.lineSeries![index] += (record.additions ?? 0) + (record.deletions ?? 0); }
   }
   if (previous) {
-    const earlier = new Map<string, number>();
-    for (const record of previous) { const id = gitPersonId(record); earlier.set(id, (earlier.get(id) ?? 0) + 1); }
-    for (const person of people.values()) person.previousCommits = earlier.get(person.id) ?? 0;
+    const earlier = new Map<string, [commits: number, additions: number, deletions: number]>();
+    for (const record of previous) {
+      const id = gitPersonId(record);
+      const totals = earlier.get(id) ?? [0, 0, 0];
+      totals[0] += 1; totals[1] += record.additions ?? 0; totals[2] += record.deletions ?? 0;
+      earlier.set(id, totals);
+    }
+    for (const person of people.values()) [person.previousCommits, person.previousAdditions, person.previousDeletions] = earlier.get(person.id) ?? [0, 0, 0];
   }
   if (priorCovered) {
     const known = new Set(before.map(gitPersonId));
@@ -257,10 +262,12 @@ function selection(board: BoardSnapshot, workspace: PanelWorkspace, snapshotId: 
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
 }
 
-export function projectPeople(board: BoardSnapshot, workspace: PanelWorkspace, snapshotId: string, cursor?: string): PeopleResult {
+export function projectPeople(board: BoardSnapshot, workspace: PanelWorkspace, snapshotId: string, cursor?: string, sort: BoardMetric = "commits"): PeopleResult {
+  if (sort !== "commits" && sort !== "lines") throw new BoardError("invalid_query", "Sort people by commits or lines.");
   if (board.snapshotId !== snapshotId) throw new BoardError("stale_snapshot", "The selected evidence changed. Read the board and select the current snapshot.");
   const sorted = summarizePeople(board.query, workspace, board.scope.until, board.buckets, board.interval ?? intervalFor(board.query.days));
-  const result = page(sorted, cursor, ["people", snapshotId]);
+  if (sort === "lines") sorted.sort((a, b) => (b.additions + b.deletions) - (a.additions + a.deletions) || b.commits - a.commits || a.identity.localeCompare(b.identity) || a.id.localeCompare(b.id));
+  const result = page(sorted, cursor, sort === "lines" ? ["people", snapshotId, "lines"] : ["people", snapshotId]);
   return {
     boardId: board.boardId, revision: board.revision, snapshotId, query: board.query, scope: board.scope, coverage: board.coverage,
     people: result.items, totalPeople: sorted.length, nextCursor: result.nextCursor,
@@ -285,7 +292,7 @@ export function projectDigest(query: ActivityDigest["query"], workspace: Project
     totals: board.totals, contributors: board.contributors!,
     repositories: repositories.slice(0, 10).map(({ series: _series, ...total }) => ({ ...total, recent: records.filter(record => record.repository === total.repository).slice(0, 6).map(recent) })),
     otherRepositories: Math.max(0, repositories.length - 10),
-    people: people.slice(0, 10).map(({ series: _series, ...person }) => ({ ...person, recent: records.filter(record => gitPersonId(record) === person.id).slice(0, 4).map(record => record.subject) })),
+    people: people.slice(0, 10).map(({ series: _series, lineSeries: _lineSeries, ...person }) => ({ ...person, recent: records.filter(record => gitPersonId(record) === person.id).slice(0, 4).map(record => record.subject) })),
     otherPeople: Math.max(0, people.length - 10),
     areas: summarizeAreas(records).areas.slice(0, 10), highlights: board.highlights ?? [],
   };

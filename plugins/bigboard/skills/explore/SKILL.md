@@ -46,7 +46,8 @@ last recorded a fetch; say so when old fetches make recent counts unreliable.
 
 Use `read_board`, then `query_evidence` with the history board's `snapshotId`.
 For Activity, pass the selected `bucket_start` when present. For People, use
-`query_people` to list contributors and pass the selected `person_id` to
+`query_people` to list contributors, with `sort: lines` to rank by lines added
+plus removed instead of commits, and pass the selected `person_id` to
 `query_evidence` to inspect their commits. Contributors are grouped by
 mailmapped Git email within the board's repository and date filters.
 
@@ -56,8 +57,8 @@ for the leading directories that changed most. If the selection's snapshot has
 changed, reread the board and reselect before attributing records. Follow `nextCursor`
 with the same snapshot and filters to inspect more evidence.
 
-Panel context has `metric: lines` when the chart shows lines changed instead
-of commits. Panel context can include `summary` with totals, leading repositories, people,
+Panel context has `metric: lines` when the chart or the People ranking uses
+lines changed instead of commits. Panel context can include `summary` with totals, leading repositories, people,
 and highlights. Use it to describe the current view, and retrieve evidence before
 explaining causes.
 

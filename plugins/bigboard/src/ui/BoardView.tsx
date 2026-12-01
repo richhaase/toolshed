@@ -163,7 +163,7 @@ function ActivityChart({ board, metric, selected, onSelect }: { board: BoardSnap
     <div className="chart-heading"><h2>{metric === "commits" ? "Commits by author date" : "Lines changed by author date"}</h2>
       {(board.query.compare || metric === "lines") && <div className="legend">{metric === "lines" ? <><span><i className="additions-key" />Added</span><span><i className="deletions-key" />Removed</span></> : <span><i className="current-key" />This period</span>}{board.query.compare && <span><i className="previous-key" />Previous</span>}{comparing && <span><i className="change-key" />Change</span>}</div>}
     </div>
-    <div className={`chart-frame${comparing ? " comparing" : ""}`} onPointerLeave={() => setHover(null)}>
+    <div className={`chart-frame${comparing ? " comparing" : ""}`} onPointerLeave={() => setHover(null)} onMouseLeave={() => setHover(null)}>
       <div className="chart-scale" aria-hidden="true"><span>{short.format(chartMax)}</span><span>{short.format(Math.round(chartMax / 2))}</span><span>0</span></div>
       <div className="chart-plot"><div className={`chart-columns${columns > 14 ? " many" : columns > 7 ? " dense" : ""}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>{board.buckets.map((bucket, index) => {
         const value = measure(bucket, metric);
@@ -172,7 +172,7 @@ function ActivityChart({ board, metric, selected, onSelect }: { board: BoardSnap
         return <button className={`day-column${isSelected ? " selected" : ""}`} key={bucket.start} data-bucket-start={bucket.start}
           aria-label={`${label(bucket.start)}: ${bucket.commits} commits${bucket.previousCommits !== null ? `, ${bucket.previousCommits} in previous period (${label(priorStart(bucket.start))}), ${signed(bucket.commits - bucket.previousCommits)}` : ""}`}
           aria-pressed={isSelected} onClick={() => onSelect(isSelected ? null : bucket.start)} onKeyDown={event => move(event, index)}
-          onPointerEnter={() => setHover(index)} onFocus={() => setHover(index)} onBlur={() => setHover(current => current === index ? null : current)}>
+          onPointerEnter={() => setHover(index)} onMouseEnter={() => setHover(index)} onFocus={() => setHover(index)} onBlur={() => setHover(current => current === index ? null : current)}>
           <span className="column-count">{columns <= 14 || value === chartMax || isSelected ? short.format(value) : " "}</span>
           <span className="bar-track">
             {board.query.compare && prior !== null && <span className="bar previous-bar" style={{ height: `${prior / chartMax * 100}%` }} />}
@@ -212,7 +212,10 @@ export function BoardView({ controller }: { controller: BoardController }) {
   const peopleView = state.view === "people";
   const selected = activity ? board?.buckets.find((bucket) => bucket.start === state.selectedBucket) : undefined;
   const selectedPerson = peopleView ? state.people.find(person => person.id === state.selectedPersonId) : undefined;
-  const peopleMax = Math.max(1, ...state.people.map(person => person.commits));
+  const byLines = state.metric === "lines";
+  const personValue = (person: { commits: number; additions: number; deletions: number }) => byLines ? person.additions + person.deletions : person.commits;
+  const peopleMax = Math.max(1, ...state.people.map(personValue));
+  const totalValue = board ? byLines ? board.totals.additions + board.totals.deletions : board.totals.commits : 0;
   const timezone = board?.scope.timezone ?? "UTC";
   const hasSources = Boolean(board?.configuration.repositories.length);
   const hasCollection = hasSources && Boolean(board?.collectedAt);
@@ -258,7 +261,7 @@ export function BoardView({ controller }: { controller: BoardController }) {
       <section className="toolbar" aria-label={activity ? "Activity controls" : "People controls"}>
         <label className="repository-filter">Repository<select value={board.query.repository} disabled={state.busy || !hasSources} onChange={(event) => void controller.changeQuery({ repository: event.target.value })}><option value="all">All repositories</option>{board.configuration.repositories.map(repository => <option key={repository} value={repository}>{repository}</option>)}</select></label>
         <div className="period-control" role="group" aria-label="Date range">{PERIOD_DAYS.map(days => <button key={days} aria-pressed={board.query.days === days} disabled={state.busy || !hasSources} onClick={() => void controller.changeQuery({ days })}>{periodLabel(days)}</button>)}</div>
-        {activity && <div className="period-control metric-control" role="group" aria-label="Chart measure"><button aria-pressed={state.metric === "commits"} onClick={() => void controller.setMetric("commits")}>Commits</button><button aria-pressed={state.metric === "lines"} onClick={() => void controller.setMetric("lines")}>Lines</button></div>}
+        {hasSources && <div className="period-control metric-control" role="group" aria-label={activity ? "Chart measure" : "Ranking measure"}><button aria-pressed={state.metric === "commits"} onClick={() => void controller.setMetric("commits")}>Commits</button><button aria-pressed={state.metric === "lines"} onClick={() => void controller.setMetric("lines")}>Lines</button></div>}
         <label className="compare-control"><input type="checkbox" checked={board.query.compare} disabled={state.busy || !hasSources} onChange={(event) => void controller.changeQuery({ compare: event.target.checked })} />Compare previous period</label>
       </section>
       {!hasSources ? <section className="setup-state" aria-label="Configure repositories"><h2>Choose the repositories to collect</h2><p>Ask your agent to use bigboard:configure to find clones under a folder, reuse your native BigBoard selection, or choose local Git clones.</p><p>Your saved collection selection is shared across boards.</p></section> : !hasCollection ? <section className="setup-state" aria-label="Collect repository evidence"><h2>Sources are ready</h2><p>{refreshRunning ? "Collecting" : "Refresh sources to collect"} evidence for your {board.configuration.repositories.length} selected repositories.</p></section> : <div className={`workspace-layout${hasDetails ? " has-details" : ""}`}>
@@ -276,16 +279,20 @@ export function BoardView({ controller }: { controller: BoardController }) {
             {state.areas.length > 0 && <section className="breakdown" aria-label="Most-changed areas"><h2>Most-changed areas</h2>{state.areas.slice(0, 8).map(area => <div key={`${area.repository}:${area.area}`} className="area-row"><span className="repository-name">{board.query.repository === "all" && <em>{area.repository.split("/")[1]} </em>}{area.area}</span><span className="area-bar" aria-hidden="true"><span style={{ width: `${area.commits / areaMax * 100}%` }} /></span><span>{count.format(area.commits)} {area.commits === 1 ? "commit" : "commits"} <span className="additions">+{compact.format(area.additions)}</span> <span className="deletions">−{compact.format(area.deletions)}</span></span></div>)}<p className="breakdown-more">Grouped by leading directories{state.areasSampled ? ", from the first 25 paths of each commit" : ""}.</p></section>}
           </> : <>
             <p className="inventory-count">{state.totalPeople}{historyComplete ? "" : "+"} {state.totalPeople === 1 ? "contributor" : "contributors"}{board.contributors?.new ? ` · ${board.contributors.new} new this period` : ""}</p>
-            <p className="view-instruction">Contributors are ranked by commits in this period. Git email identities use each repository’s mailmap.</p>
+            <p className="view-instruction">Contributors are ranked by {byLines ? "lines added plus removed" : "commits"} in this period. Git email identities use each repository’s mailmap.</p>
             {state.people.length === 0 ? <p className="empty-view" role="status">{state.peopleLoading ? "Loading people…" : historyComplete ? "No people in this scope." : "No people are available. Check source coverage before treating this as zero."}</p> : <div className="people-inventory" aria-label="People records">
               {state.people.map((person, index) => <button key={person.id} data-person-id={person.id} className={selectedPerson?.id === person.id ? "person-row selected" : "person-row"} aria-label={`Select person ${person.name}: ${person.identity}`} aria-pressed={selectedPerson?.id === person.id} onClick={() => void controller.selectPerson(selectedPerson?.id === person.id ? null : person.id)}>
                 <span className="person-rank" aria-hidden="true">{index + 1}</span>
-                <span className="person-main"><strong>{person.name}{person.newInPeriod && <span className="badge">new</span>}</strong><span className="person-identity">{person.identity}</span><span className="person-bar" aria-hidden="true"><span style={{ width: `${person.commits / peopleMax * 100}%` }} /></span></span>
-                {person.series && <Sparkline series={person.series} />}
+                <span className="person-main"><strong>{person.name}{person.newInPeriod && <span className="badge">new</span>}</strong><span className="person-identity">{person.identity}</span><span className="person-bar" aria-hidden="true"><span style={{ width: `${personValue(person) / peopleMax * 100}%` }} /></span></span>
+                {(byLines ? person.lineSeries : person.series) && <Sparkline series={(byLines ? person.lineSeries : person.series)!} />}
                 <span className="person-numbers">
-                  <strong>{count.format(person.commits)}{historyComplete ? "" : "+"} commits</strong>
-                  <span>{board.totals.commits > 0 && `${Math.round(person.commits / board.totals.commits * 100)}% of commits`}{board.query.compare && person.previousCommits !== null && person.previousCommits !== undefined && <> · <Delta commits={person.commits} previous={person.previousCommits} /></>}</span>
-                  <span><span className="additions">+{count.format(person.additions)}</span> <span className="deletions">−{count.format(person.deletions)}</span>{person.unknownLineCommits > 0 ? " known lines" : " lines"}</span>
+                  {byLines
+                    ? <strong>{count.format(person.additions + person.deletions)}{historyComplete && !person.unknownLineCommits ? "" : "+"} lines</strong>
+                    : <strong>{count.format(person.commits)}{historyComplete ? "" : "+"} commits</strong>}
+                  {byLines
+                    ? <span>{totalValue > 0 && `${Math.round(personValue(person) / totalValue * 100)}% of lines`}{board.query.compare && person.previousAdditions !== null && person.previousAdditions !== undefined && person.previousDeletions !== null && person.previousDeletions !== undefined && <> · <Delta commits={person.additions + person.deletions} previous={person.previousAdditions + person.previousDeletions} /></>}</span>
+                    : <span>{board.totals.commits > 0 && `${Math.round(person.commits / board.totals.commits * 100)}% of commits`}{board.query.compare && person.previousCommits !== null && person.previousCommits !== undefined && <> · <Delta commits={person.commits} previous={person.previousCommits} /></>}</span>}
+                  <span><span className="additions">+{count.format(person.additions)}</span> <span className="deletions">−{count.format(person.deletions)}</span>{person.unknownLineCommits > 0 ? " known lines" : " lines"}{byLines && ` · ${count.format(person.commits)} ${person.commits === 1 ? "commit" : "commits"}`}</span>
                   <span>{person.repositories.length} {person.repositories.length === 1 ? "repository" : "repositories"}{person.lastCommitAt ? ` · last ${dateLabel(person.lastCommitAt, timezone)}` : ""}</span>
                 </span>
               </button>)}

@@ -10,6 +10,7 @@ export type PeriodDays = typeof PERIOD_DAYS[number];
 export type BucketInterval = "hour" | "day" | "week";
 export type RepositoryFilter = string;
 export type BoardViewMode = "activity" | "people";
+export type BoardMetric = "commits" | "lines";
 
 export interface BoardQuery {
   days: PeriodDays;
@@ -180,6 +181,9 @@ export interface PersonSummary {
   unknownLineCommits: number;
   repositories: string[];
   series?: number[];
+  lineSeries?: number[];
+  previousAdditions?: number | null;
+  previousDeletions?: number | null;
   lastCommitAt?: string;
   newInPeriod?: boolean | null;
 }
@@ -261,7 +265,7 @@ export interface ActivityDigest {
   contributors: { total: number; new: number | null };
   repositories: (RepositoryTotal & { recent: DigestCommit[] })[];
   otherRepositories: number;
-  people: (Omit<PersonSummary, "series"> & { recent: string[] })[];
+  people: (Omit<PersonSummary, "series" | "lineSeries"> & { recent: string[] })[];
   otherPeople: number;
   areas: AreaTotal[];
   highlights: BoardHighlight[];

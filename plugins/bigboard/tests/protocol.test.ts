@@ -82,7 +82,7 @@ test("clean installed bundle exposes source tools and keeps polling calls headle
   assert.deepEqual(inventory.tools.map(tool => tool.name).sort(), ["configure_sources", "discover_sources", "list_sources", "open_board", "query_areas", "query_evidence", "query_people", "read_board", "refresh_sources", "summarize_activity", "update_board"]);
   const inputFields = (name: string) => Object.keys(inventory.tools.find(tool => tool.name === name)!.inputSchema.properties ?? {}).sort();
   assert.deepEqual(inputFields("query_evidence"), ["board_id", "bucket_start", "cursor", "person_id", "snapshot_id"]);
-  assert.deepEqual(inputFields("query_people"), ["board_id", "cursor", "snapshot_id"]);
+  assert.deepEqual(inputFields("query_people"), ["board_id", "cursor", "snapshot_id", "sort"]);
   const icon = `data:image/png;base64,${(await readFile(new URL("../assets/icon.png",import.meta.url))).toString("base64")}`;
   assert.equal(client.getServerVersion()?.icons?.[0].src,icon);
   const resources = await client.listResources();

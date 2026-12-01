@@ -314,6 +314,12 @@ export class BoardController {
 
   async setMetric(metric: "commits" | "lines"): Promise<void> {
     if (this.destroyed || metric === this.state.metric) return;
+    if (this.state.view === "people") {
+      this.clearPeople();
+      this.clearEvidence({ metric, contextReady: false, contextFailed: false, error: null, notice: null });
+      await this.activateView();
+      return;
+    }
     this.setState({ metric, contextReady: false, contextFailed: false });
     await this.shareSelection();
   }
@@ -370,10 +376,11 @@ export class BoardController {
     const snapshot = this.state.snapshot;
     if (this.state.view !== "people" || !snapshot || !this.connected || this.destroyed || !snapshot.collectedAt || !snapshot.configuration.repositories.length) return;
     const cursor = append ? this.state.peopleNextCursor : null;
+    const metric = this.state.metric;
     const sequence = ++this.peopleSequence;
     this.setState({ peopleLoading: true });
     try {
-      const result = await this.bridge.callTool("query_people", { board_id: snapshot.boardId, snapshot_id: snapshot.snapshotId, ...(cursor ? { cursor } : {}) });
+      const result = await this.bridge.callTool("query_people", { board_id: snapshot.boardId, snapshot_id: snapshot.snapshotId, ...(cursor ? { cursor } : {}), ...(metric === "lines" ? { sort: "lines" } : {}) });
       if (sequence !== this.peopleSequence || this.destroyed) return;
       toolError(result);
       const people = result.structuredContent as PeopleResult | undefined;

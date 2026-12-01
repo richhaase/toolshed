@@ -8,7 +8,7 @@ import { projectAreas, projectCoverage, projectDigest, projectEvidence, projectP
 import { BoardError } from "./errors";
 export { BoardError } from "./errors";
 import { AUTO_REFRESH_HOURS, COLLECTION_DAYS } from "./shared";
-import type { ActivityDigest, AreasResult, DiscoveredRepository, BoardQuery, BoardSnapshot, BoardUnchanged, CollectedWorkspace, ConfiguredRepository, EvidenceResult, GitCollectionResult, PanelWorkspace, PeopleResult, RefreshProgress, SourceConfiguration } from "./shared";
+import type { BoardMetric, ActivityDigest, AreasResult, DiscoveredRepository, BoardQuery, BoardSnapshot, BoardUnchanged, CollectedWorkspace, ConfiguredRepository, EvidenceResult, GitCollectionResult, PanelWorkspace, PeopleResult, RefreshProgress, SourceConfiguration } from "./shared";
 
 export type { EvidenceResult } from "./shared";
 const DAY = 86_400_000;
@@ -286,9 +286,9 @@ export class BoardStore {
   async digest(days: number, repository: string, compare: boolean): Promise<ActivityDigest> {
     return projectDigest({ days, repository, compare }, this.workspace(), this.deps.now().toISOString());
   }
-  async people(boardId: string, snapshotId: string, cursor?: string): Promise<PeopleResult> {
+  async people(boardId: string, snapshotId: string, cursor?: string, sort?: BoardMetric): Promise<PeopleResult> {
     const { saved, workspace } = this.boardState(boardId);
-    return projectPeople(this.snapshot(saved, workspace), workspace, snapshotId, cursor);
+    return projectPeople(this.snapshot(saved, workspace), workspace, snapshotId, cursor, sort);
   }
   async evidence(boardId: string, snapshotId: string, bucketStart?: string, cursor?: string, personId?: string): Promise<EvidenceResult> {
     const { saved, workspace } = this.boardState(boardId);

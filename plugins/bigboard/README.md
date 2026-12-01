@@ -76,8 +76,9 @@ repositories, with each person's share of commits and, with comparison on, a
 colored signed change and percent from the previous period. Each row shows the
 person's activity across the period and the date of their last commit, and
 marks contributors with no earlier commits in the collected history as new
-when that history covers the previous period. Select a contributor to see
-their commits.
+when that history covers the previous period. **Lines** ranks contributors by
+lines added plus removed instead, with their share, change, and activity
+measured in lines. Select a contributor to see their commits.
 
 ### One-call summaries
 
@@ -164,7 +165,7 @@ for supported Codex/Claude surfaces and generation prompts.
 Actual desktop acceptance should check both an updated installed plugin and a
 fresh chat. Open Activity and People, verify the easel in the app header, and
 check that repository and date filters apply to both views. Switch the chart
-between commits and lines, hover an interval, and check the repository strips,
+and the People ranking between commits and lines, hover an interval, and check the repository strips,
 most-changed areas, and people sparklines in light and dark themes. Select a
 chart interval and a person, then use **Explain selection** to check their
 supporting records. Verify that source refresh reports partial coverage when applicable.
