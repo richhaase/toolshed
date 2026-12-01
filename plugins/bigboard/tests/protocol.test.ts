@@ -233,6 +233,8 @@ test("opening collects stale sources in the background and one call summarizes t
   await configure(client);
   const opened = board(await client.callTool({ name: "open_board", arguments: {} }));
   assert.equal(opened.refresh?.status, "running");
+  const refreshed = value<{ complete: boolean; repositoryCount: number }>(await client.callTool({ name: "refresh_sources", arguments: {} }));
+  assert.deepEqual([refreshed.complete, refreshed.repositoryCount], [true, 2]);
   let current = opened;
   for (let attempt = 0; attempt < 300 && current.collectedAt === null; attempt += 1) {
     await new Promise(done => setTimeout(done, 20));

@@ -130,7 +130,7 @@ export function createBigboardServer(html: string, store: BoardStore): McpServer
     inputSchema: { paths: z.array(z.string().min(1)).max(100).optional(), add_paths: z.array(z.string().min(1)).max(100).optional(), remove: z.array(z.string().min(1)).max(100).optional(), import_native: z.boolean().optional(), expected_revision: z.number().int().nonnegative().optional() }, annotations: { ...annotations, readOnlyHint: false },
   }, ({ paths,add_paths,remove,import_native,expected_revision }) => result(() => store.configure(paths,import_native === true,expected_revision,{ ...(add_paths === undefined ? {} : { add: add_paths }), ...(remove === undefined ? {} : { remove }) })));
   server.registerTool("refresh_sources", {
-    title: "Refresh BigBoard sources", description: `Collect ${COLLECTION_DAYS} days of Git history by author date from the configured clones' local remote-tracking default branches. Saves the collection time and coverage. May take up to 150 seconds. Use read_board or request MCP progress notifications to track the refresh.`,
+    title: "Refresh BigBoard sources", description: `Collect ${COLLECTION_DAYS} days of Git history by author date from the configured clones' local remote-tracking default branches. Saves the collection time and coverage. May take up to 150 seconds. If this server is already collecting the current sources, waits for that collection and returns its result with joined:true instead of starting another. Use read_board or request MCP progress notifications to track the refresh.`,
     inputSchema: {}, annotations: { ...annotations, readOnlyHint: false }, _meta: { ui: { visibility: ["model", "app"] } },
   }, (_,extra) => {
     let lastProgress = -1;

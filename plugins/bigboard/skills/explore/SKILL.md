@@ -19,10 +19,10 @@ previous period, repositories with recent commit subjects, contributors and
 which are new, most-changed areas, and highlights. Report its collection time.
 Treat the collection as too old when the user asks for current activity and it
 is older than the period's interval: an hour for one day, a day through 30
-days, a week beyond. Then call `refresh_sources` and summarize again. If
-`refresh_sources` reports that a refresh is already running, wait and call
-`summarize_activity` again until its collection time changes. Open a board only
-when the user wants to see or explore the chart.
+days, a week beyond. Then call `refresh_sources` and summarize again.
+`refresh_sources` waits for a collection that is already running instead of
+starting another, so one call is enough. Open a board only when the user wants
+to see or explore the chart.
 
 ## Open a board
 
@@ -39,7 +39,8 @@ does not switch tabs. Keep the existing panel for follow-up questions.
 Use `list_sources` for shared clone selection. `open_board` starts a
 background collection when nothing is collected or the collection is over six
 hours old; `read_board` shows its progress. Call `refresh_sources` when fresh
-history is requested and no refresh is running, allowing up to 150 seconds. It
+history is requested, allowing up to 150 seconds. It joins a collection already
+running for the current sources and returns `joined: true`. It
 reads existing remote-tracking default branches without fetching or modifying
 clones. Report coverage and collection time. Coverage lists when each clone
 last recorded a fetch; say so when old fetches make recent counts unreliable.

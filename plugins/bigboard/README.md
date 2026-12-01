@@ -5,7 +5,7 @@ chart interval or a person to inspect the underlying records with your agent.
 
 ## Install or update
 
-BigBoard v0.8.0 is distributed from toolshed. The original native macOS app is
+BigBoard v0.8.1 is distributed from toolshed. The original native macOS app is
 [archived](https://github.com/richhaase/bigboard); future development lives here.
 
 Requires Node.js 24 or later, Git, and existing local clones with a github.com remote.
@@ -114,7 +114,9 @@ Opening a board starts a collection in the background when nothing has been
 collected or the collection is more than six hours old. Set
 `BIGBOARD_AUTO_REFRESH=0` in the server's environment to keep refreshes manual.
 Use **Refresh sources** or `refresh_sources` to collect up to 180 days of Git
-history at any time. The status panel shows progress and coverage for the configured
+history at any time. A refresh requested while the server is already collecting
+the current sources waits for that collection and reports `joined: true`
+instead of starting another. The status panel shows progress and coverage for the configured
 repositories. Upgrading from 0.3 preserves saved boards, filters, sources,
 and Git history. The next source refresh replaces the old collection with
 Git-only data.
