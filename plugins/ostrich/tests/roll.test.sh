@@ -20,18 +20,18 @@ domains() {
 }
 
 out=$("$shell" "$roll")
-check "roll prints five candidates by default" '[ "$(grep -c "^candidate [0-9][0-9]*: " <<< "$out")" -eq 5 ]'
-check "default candidates are unique" '[ "$(sed "s/^candidate [0-9][0-9]*: //" <<< "$out" | sort -u | grep -c .)" -eq 5 ]'
+check "roll prints five prompts by default" '[ "$(grep -c "^prompt [0-9][0-9]*: " <<< "$out")" -eq 5 ]'
+check "default prompts are unique" '[ "$(sed "s/^prompt [0-9][0-9]*: //" <<< "$out" | sort -u | grep -c .)" -eq 5 ]'
 
 all_ok=1
 while IFS= read -r value; do
   grep -Fxq -- "$value" <(domains) || all_ok=0
-done < <(sed 's/^candidate [0-9][0-9]*: //' <<< "$out")
-check "every candidate is a domain prompt" '[ "$all_ok" -eq 1 ]'
-check "roll emits no binding format, source, constraint, or opening" '! grep -Eq "^(mode|date|coordinates|integer|letter):|^  (format|seed|constraint|opening):" <<< "$out"'
+done < <(sed 's/^prompt [0-9][0-9]*: //' <<< "$out")
+check "every prompt comes from the grid" '[ "$all_ok" -eq 1 ]'
+check "roll emits no binding form, source, constraint, or opening" '! grep -Eq "^(mode|date|coordinates|integer|letter):|^  (form|format|seed|constraint|opening):" <<< "$out"'
 
 three=$("$shell" "$roll" --count 3)
-check "--count controls the number of candidates" '[ "$(grep -c "^candidate [0-9][0-9]*: " <<< "$three")" -eq 3 ]'
+check "--count controls the number of prompts" '[ "$(grep -c "^prompt [0-9][0-9]*: " <<< "$three")" -eq 3 ]'
 
 a=$(OSTRICH_SEED=4242 "$shell" "$roll")
 b=$(OSTRICH_SEED=4242 "$shell" "$roll")
@@ -40,7 +40,7 @@ check "OSTRICH_SEED makes a roll reproducible" '[ "$a" = "$b" ]'
 check "a different seed changes the roll" '[ "$a" != "$c" ]'
 
 total_domains=$(domains | grep -c .)
-seen=$(for seed in $(seq 1 120); do OSTRICH_SEED=$seed "$shell" "$roll" --count 3; done | sed 's/^candidate [0-9][0-9]*: //' | sort -u | grep -c .)
+seen=$(for seed in $(seq 1 120); do OSTRICH_SEED=$seed "$shell" "$roll" --count 3; done | sed 's/^prompt [0-9][0-9]*: //' | sort -u | grep -c .)
 check "360 draws cover at least 90% of $total_domains domains (saw $seen)" '[ $(( seen * 100 / total_domains )) -ge 90 ]'
 
 check "--count rejects non-numbers" '! "$shell" "$roll" --count x >/dev/null 2>&1'

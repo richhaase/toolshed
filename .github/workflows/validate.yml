@@ -58,6 +58,9 @@ jobs:
       - name: Ostrich randomness helper tests
         run: bash plugins/ostrich/tests/roll.test.sh
 
+      - name: Ostrich preference ledger tests
+        run: bash plugins/ostrich/tests/ledger.test.sh
+
       - name: Privacy detector self-test
         run: node scripts/privacy-scan --self-test
 

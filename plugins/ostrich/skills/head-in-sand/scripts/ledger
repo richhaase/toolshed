@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+set -eu
+
+usage() {
+  cat <<'USAGE'
+Usage: ledger [--store PATH] COMMAND [ARGS]
+
+Read and update the Ostrich preference store without hand-editing Markdown.
+
+Commands:
+  path                                   Print the resolved store path.
+  show                                   Print the store; prints nothing when it does not exist yet.
+  add --domain D --form F --label L      Record a tangent with reaction "unknown". L is its hook label.
+  react REACTION [--label L]             Set the reaction on the newest tangent, or the newest one labelled L.
+                                         REACTION: unknown | positive | strong | negative | abandoned
+  prefer likes|dislikes TEXT [--explicit]
+                                         Add one signal for a broad preference. --explicit marks a direct
+                                         statement from the user and replaces a contradicting entry.
+  exclude TEXT                           Record an explicit exclusion.
+  lift TEXT                              Remove an exclusion or preference the user has withdrawn.
+
+Store resolution: --store, OSTRICH_STORE, ./sources/ostrich-context.md when it
+exists, ./.ostrich/context.md when it exists, then ~/.ostrich/context.md.
+Set OSTRICH_TODAY (YYYY-MM-DD) to fix the date.
+
+Exit codes: 2 usage, 3 no usable store, 4 nothing matched.
+USAGE
+}
+
+die() { echo "ledger: $1" >&2; exit "${2:-2}"; }
+
+store_flag=''
+if [ "${1:-}" = "--store" ]; then
+  [ $# -ge 2 ] || die "--store requires a path"
+  store_flag=$2
+  shift 2
+fi
+
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+command=$1
+shift
+
+case "$command" in
+  -h|--help|help) usage; exit 0 ;;
+esac
+
+today=${OSTRICH_TODAY:-$(date +%F)}
+case "$today" in
+  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+  *) die "OSTRICH_TODAY must be YYYY-MM-DD" ;;
+esac
+
+max_ledger=120
+trim_ledger=40
+max_prefs=12
+
+if [ -n "$store_flag" ]; then
+  store=$store_flag
+elif [ -n "${OSTRICH_STORE:-}" ]; then
+  store=$OSTRICH_STORE
+elif [ -f sources/ostrich-context.md ]; then
+  store=$PWD/sources/ostrich-context.md
+elif [ -f .ostrich/context.md ]; then
+  store=$PWD/.ostrich/context.md
+elif [ -n "${HOME:-}" ]; then
+  store=$HOME/.ostrich/context.md
+else
+  die "no store location available" 3
+fi
+
+clean() {
+  printf '%s' "$1" | tr '\n\r\t|' '   /' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//'
+}
+
+section() {
+  [ -f "$store" ] || return 0
+  awk -v want="## $1" '
+    /^## / { active = ($0 == want); next }
+    active && /^- / { print }
+  ' "$store"
+}
+
+count_lines() { printf '%s\n' "$1" | grep -c . || true; }
+
+load() {
+  prefs=$(section "Stable preferences")
+  exclusions=$(section "Exclusions")
+  ledger=$(section "Ledger")
+  coverage=$(section "Coverage")
+}
+
+save() {
+  dir=$(dirname "$store")
+  mkdir -p "$dir" 2>/dev/null || die "cannot create $dir" 3
+  tmp="$store.tmp.$$"
+  {
+    printf -- '---\ndate: %s\nversion: 2\n---\n\n# Ostrich\n\n' "$today"
+    printf '## Stable preferences\n\n'
+    [ -z "$prefs" ] || printf '%s\n\n' "$prefs"
+    printf '## Exclusions\n\n'
+    [ -z "$exclusions" ] || printf '%s\n\n' "$exclusions"
+    printf '## Ledger\n\n'
+    [ -z "$ledger" ] || printf '%s\n\n' "$ledger"
+    printf '## Coverage\n'
+    [ -z "$coverage" ] || printf '\n%s\n' "$coverage"
+  } > "$tmp" 2>/dev/null || { rm -f "$tmp" 2>/dev/null; die "cannot write $store" 3; }
+  mv "$tmp" "$store" || die "cannot write $store" 3
+}
+
+tab=$(printf '\t')
+
+case "$command" in
+  path)
+    printf '%s\n' "$store"
+    ;;
+
+  show)
+    [ -f "$store" ] && cat "$store"
+    exit 0
+    ;;
+
+  add)
+    domain=''; form=''; label=''
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --domain) [ $# -ge 2 ] || die "--domain requires a value"; domain=$(clean "$2"); shift 2 ;;
+        --form) [ $# -ge 2 ] || die "--form requires a value"; form=$(clean "$2"); shift 2 ;;
+        --label) [ $# -ge 2 ] || die "--label requires a value"; label=$(clean "$2"); shift 2 ;;
+        *) die "unknown argument for add: $1" ;;
+      esac
+    done
+    [ -n "$domain" ] && [ -n "$form" ] && [ -n "$label" ] || die "add requires --domain, --form, and --label"
+    load
+    ledger="- $today | $domain | $form | $label | unknown${ledger:+
+$ledger}"
+    total=$(count_lines "$ledger")
+    if [ "$total" -gt "$max_ledger" ]; then
+      keep=$(( total - trim_ledger ))
+      dropped=$(printf '%s\n' "$ledger" | sed -n "$(( keep + 1 )),\$p")
+      ledger=$(printf '%s\n' "$ledger" | sed -n "1,${keep}p")
+      coverage=$(
+        {
+          printf '%s\n' "$coverage" | awk -F' [|] ' 'NF == 2 { sub(/^- /, "", $1); print $1 "\t" $2 }'
+          printf '%s\n' "$dropped" | awk -F' [|] ' 'NF >= 5 { print $2 "\t1" }'
+        } | awk -F'\t' '{ c[$1] += $2 } END { for (d in c) print c[d] "\t" d }' \
+          | sort -t "$tab" -k1,1nr -k2,2 \
+          | awk -F'\t' '{ print "- " $2 " | " $1 }'
+      )
+    fi
+    save
+    echo "recorded: $label"
+    ;;
+
+  react)
+    [ $# -ge 1 ] || die "react requires a reaction"
+    reaction=$1
+    shift
+    case "$reaction" in
+      unknown|positive|strong|negative|abandoned) ;;
+      *) die "reaction must be unknown, positive, strong, negative, or abandoned" ;;
+    esac
+    label=''
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --label) [ $# -ge 2 ] || die "--label requires a value"; label=$(clean "$2"); shift 2 ;;
+        *) die "unknown argument for react: $1" ;;
+      esac
+    done
+    [ -f "$store" ] || die "no store at $store" 4
+    load
+    if updated=$(printf '%s\n' "$ledger" | awk -F' [|] ' -v label="$label" -v reaction="$reaction" '
+      BEGIN { OFS = " | " }
+      !done && NF == 5 && (label == "" || tolower($4) == tolower(label)) { $5 = reaction; done = 1 }
+      NF { print }
+      END { exit done ? 0 : 4 }
+    '); then
+      ledger=$updated
+      save
+      echo "reaction: $reaction"
+    else
+      die "no matching tangent in the ledger" 4
+    fi
+    ;;
+
+  prefer)
+    [ $# -ge 2 ] || die "prefer requires likes|dislikes and a description"
+    kind=$1
+    text=$(clean "$2")
+    shift 2
+    case "$kind" in likes|dislikes) ;; *) die "prefer takes likes or dislikes" ;; esac
+    [ -n "$text" ] || die "prefer requires a description"
+    explicit=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --explicit) explicit=1; shift ;;
+        *) die "unknown argument for prefer: $1" ;;
+      esac
+    done
+    load
+    result=$(printf '%s\n' "$prefs" | awk -F' [|] ' \
+      -v kind="$kind" -v text="$text" -v explicit="$explicit" -v today="$today" -v max="$max_prefs" '
+      BEGIN { OFS = " | " }
+      NF == 4 {
+        head = $1; sub(/^- /, "", head)
+        cut = index(head, ": ")
+        k = substr(head, 1, cut - 1); t = substr(head, cut + 2)
+        n++; line[n] = $0; lk[n] = k; conf[n] = $2; ev[n] = substr($3, 11) + 0
+        if (tolower(t) == tolower(text)) {
+          if (k == kind) {
+            ev[n]++
+            if (explicit == 1 || ev[n] >= 3) conf[n] = "confidence: high"
+            line[n] = $1 OFS conf[n] OFS "evidence: " ev[n] OFS $4
+            touched = n
+          } else if (explicit == 1) {
+            drop[n] = 1
+          } else {
+            blocked = 1
+          }
+        }
+      }
+      END {
+        if (blocked) { status = "kept the contradicting entry; inference does not override it" }
+        else if (!touched) {
+          n++; lk[n] = kind; ev[n] = 1
+          conf[n] = "confidence: " (explicit == 1 ? "high" : "medium")
+          line[n] = "- " kind ": " text OFS conf[n] OFS "evidence: 1" OFS "since: " today
+          touched = n
+        }
+        total = 0
+        for (i = 1; i <= n; i++) if (!drop[i] && lk[i] == kind) total++
+        if (total > max) {
+          weakest = 0
+          for (i = 1; i <= n; i++) {
+            if (drop[i] || lk[i] != kind || i == touched || conf[i] != "confidence: medium") continue
+            if (!weakest || ev[i] < ev[weakest]) weakest = i
+          }
+          if (!weakest && conf[touched] == "confidence: medium") weakest = touched
+          if (weakest) {
+            drop[weakest] = 1
+            if (weakest == touched) status = "store is full of stronger preferences; signal not kept"
+          }
+        }
+        for (i = 1; i <= n; i++) if (!drop[i]) print line[i]
+        print "STATUS" OFS (status == "" ? "preference: " kind ": " text : status)
+      }
+    ')
+    prefs=$(printf '%s\n' "$result" | grep -v '^STATUS | ' || true)
+    save
+    printf '%s\n' "$result" | sed -n 's/^STATUS | //p'
+    ;;
+
+  exclude)
+    [ $# -eq 1 ] || die "exclude requires one description"
+    text=$(clean "$1")
+    [ -n "$text" ] || die "exclude requires one description"
+    load
+    if printf '%s\n' "$exclusions" | awk -v text="- $text" 'tolower($0) == tolower(text) { found = 1 } END { exit found ? 0 : 1 }'; then
+      echo "already excluded: $text"
+    else
+      exclusions="${exclusions:+$exclusions
+}- $text"
+      save
+      echo "excluded: $text"
+    fi
+    ;;
+
+  lift)
+    [ $# -eq 1 ] || die "lift requires one description"
+    text=$(clean "$1")
+    [ -f "$store" ] || die "no store at $store" 4
+    load
+    before=$(( $(count_lines "$exclusions") + $(count_lines "$prefs") ))
+    exclusions=$(printf '%s\n' "$exclusions" | awk -v text="- $text" 'NF && tolower($0) != tolower(text)')
+    prefs=$(printf '%s\n' "$prefs" | awk -F' [|] ' -v text="$text" '
+      NF {
+        head = $1; sub(/^- /, "", head)
+        if (tolower(substr(head, index(head, ": ") + 2)) != tolower(text)) print
+      }')
+    after=$(( $(count_lines "$exclusions") + $(count_lines "$prefs") ))
+    [ "$after" -lt "$before" ] || die "nothing matched: $text" 4
+    save
+    echo "lifted: $text"
+    ;;
+
+  *)
+    echo "ledger: unknown command: $command" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
