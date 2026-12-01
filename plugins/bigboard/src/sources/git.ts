@@ -75,6 +75,54 @@ function excluded(id: string, patterns: string[]): boolean {
   });
 }
 
+async function findClones(roots: string[], advice: string, signal?: AbortSignal): Promise<string[]> {
+  const queue: Array<{ path: string; depth: number }> = [];
+  for (const root of roots) {
+    const path = await realpath(expandHome(root)).catch(() => null);
+    if (path) queue.push({ path, depth: 0 });
+  }
+  const visited = new Set<string>();
+  const candidates: string[] = [];
+  while (queue.length > 0) {
+    signal?.throwIfAborted();
+    if (visited.size >= 20_000 || candidates.length >= 2000) throw new Error(`Repository discovery reached its limit. ${advice}`);
+    const next = queue.shift()!;
+    if (visited.has(next.path)) continue;
+    visited.add(next.path);
+    const entries = await readdir(next.path, { withFileTypes: true }).catch(() => []);
+    if (entries.some((entry) => entry.name === ".git" && (entry.isDirectory() || entry.isFile()))) {
+      candidates.push(next.path);
+      continue;
+    }
+    if (next.depth >= 4) continue;
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
+      if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith(".") && !SKIPPED.has(entry.name)) {
+        queue.push({ path: join(next.path, entry.name), depth: next.depth + 1 });
+      }
+    }
+  }
+  return candidates;
+}
+
+async function describeClones(candidates: string[], signal?: AbortSignal): Promise<ConfiguredRepository[]> {
+  const found: ConfiguredRepository[] = [];
+  for (let start = 0; start < candidates.length; start += 4) {
+    signal?.throwIfAborted();
+    const batch = await Promise.all(candidates.slice(start, start + 4).sort().map((path) => describeRepository(path, signal).catch(() => null)));
+    for (const repo of batch) if (repo) found.push(repo);
+  }
+  return found;
+}
+
+export async function discoverRepositories(roots: string[], signal?: AbortSignal): Promise<ConfiguredRepository[]> {
+  if (!roots.length || roots.length > 20 || !roots.every((root) => typeof root === "string" && isAbsolute(expandHome(root)))) throw new Error("Choose 1 to 20 absolute folders to search for clones.");
+  const found = new Map<string, ConfiguredRepository>();
+  for (const repo of await describeClones(await findClones(roots, "Search narrower folders.", signal), signal)) {
+    if (repo.defaultBranch && !found.has(repo.id)) found.set(repo.id, repo);
+  }
+  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id, "en"));
+}
+
 export async function importNativeSources(signal?: AbortSignal): Promise<ConfiguredRepository[]> {
   const base = process.env.XDG_CONFIG_HOME && isAbsolute(process.env.XDG_CONFIG_HOME) ? process.env.XDG_CONFIG_HOME : join(homedir(), ".config");
   const configRoot = process.env.BIGBOARD_CONFIG_ROOT || join(base, "bigboard");
@@ -92,36 +140,9 @@ export async function importNativeSources(signal?: AbortSignal): Promise<Configu
   const selected = new Set((config.repositories as string[]).map((id) => id.toLowerCase()).filter((id) => !excluded(id, patterns)));
   if (selected.size > 2000 || config.sourceRoots.length > 100) throw new Error("Native BigBoard selection exceeds the import limit.");
   if (selected.size === 0) return [];
-  const queue: Array<{ path: string; depth: number }> = [];
-  for (const root of config.sourceRoots as string[]) {
-    const path = await realpath(expandHome(root)).catch(() => null);
-    if (path) queue.push({ path, depth: 0 });
-  }
-  const visited = new Set<string>();
-  const candidates: string[] = [];
-  while (queue.length > 0) {
-    signal?.throwIfAborted();
-    if (visited.size >= 20_000 || candidates.length >= 2000) throw new Error("Repository discovery reached its limit. Narrow the native source folders or configure explicit clone paths.");
-    const next = queue.shift()!;
-    if (visited.has(next.path)) continue;
-    visited.add(next.path);
-    const entries = await readdir(next.path, { withFileTypes: true }).catch(() => []);
-    if (entries.some((entry) => entry.name === ".git" && (entry.isDirectory() || entry.isFile()))) {
-      candidates.push(next.path);
-      continue;
-    }
-    if (next.depth >= 4) continue;
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
-      if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith(".") && !SKIPPED.has(entry.name)) {
-        queue.push({ path: join(next.path, entry.name), depth: next.depth + 1 });
-      }
-    }
-  }
   const found = new Map<string, ConfiguredRepository>();
-  for (let start = 0; start < candidates.length; start += 4) {
-    signal?.throwIfAborted();
-    const batch = await Promise.all(candidates.slice(start, start + 4).sort().map((path) => describeRepository(path, signal).catch(() => null)));
-    for (const repo of batch) if (repo && selected.has(repo.id) && !found.has(repo.id)) found.set(repo.id, repo);
+  for (const repo of await describeClones(await findClones(config.sourceRoots as string[], "Narrow the native source folders or configure explicit clone paths.", signal), signal)) {
+    if (selected.has(repo.id) && !found.has(repo.id)) found.set(repo.id, repo);
   }
   const missing = [...selected].filter((id) => !found.has(id));
   if (missing.length) throw new Error(`Selected native repositories have no discoverable local clone: ${missing.join(", ")}. Configure their clone paths or adjust the native selection.`);
@@ -181,7 +202,7 @@ function parseNumstat(output: string): Map<string, FileChange[]> {
 }
 
 export async function collectGitHistory(repository: ConfiguredRepository, options: { since: string; until: string; signal?: AbortSignal }): Promise<GitCollectionResult> {
-  const result: GitCollectionResult = { repository, revision: null, ref: `refs/remotes/${repository.remote}/${repository.defaultBranch}`, shallow: false, partial: false, complete: false, linesComplete: false, records: [], error: null };
+  const result: GitCollectionResult = { repository, revision: null, ref: `refs/remotes/${repository.remote}/${repository.defaultBranch}`, shallow: false, partial: false, complete: false, linesComplete: false, records: [], error: null, fetchedAt: null };
   const notes: string[] = [];
   const deadline = Date.now() + 30_000;
   try {
@@ -191,6 +212,7 @@ export async function collectGitHistory(repository: ConfiguredRepository, option
     if (inspected.id !== repository.id || inspected.remote !== repository.remote) throw new Error("The clone's GitHub identity changed. Reconfigure the source before collecting it.");
     if (!repository.defaultBranch || inspected.defaultBranch !== repository.defaultBranch) throw new Error("The clone's remote default branch is unavailable or changed. Update the clone's remote HEAD and reconfigure the source.");
     const common = await gitDirectory(repository.path, options.signal);
+    result.fetchedAt = await stat(join(common, "FETCH_HEAD")).then((value) => value.mtime.toISOString(), () => null);
     const git = [`--git-dir=${common}`, "-c", "core.bare=true", "-c", "mailmap.file=", "-c", "core.attributesFile=/dev/null"];
     result.revision = (await runGit([...git, "rev-parse", "--verify", "--quiet", "--end-of-options", `${result.ref}^{commit}`], options.signal)
       .catch(() => { throw new Error("The clone's remote-tracking default branch has not been fetched. Update the clone outside BigBoard, then refresh."); })).trim();

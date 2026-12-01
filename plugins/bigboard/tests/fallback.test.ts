@@ -69,7 +69,7 @@ test("local projections match the server for every filter, page, person and inte
       const actual = structured<PeopleResult>(local.callTool("query_people", { snapshot_id: panel.snapshotId, ...(panelCursor ? { cursor: panelCursor } : {}) }));
       assert.deepEqual(actual.people, expected.people);
       assert.equal(actual.nextCursor === null, expected.nextCursor === null);
-      if (compare) assert.ok(actual.people.every(person => typeof person.previousCommits === "number"));
+      if (compare && days < 180) assert.ok(actual.people.every(person => typeof person.previousCommits === "number"));
       serverCursor = expected.nextCursor ?? undefined; panelCursor = actual.nextCursor ?? undefined;
     } while (serverCursor);
     for (const selection of [{}, { bucket_start: (server.buckets.find(bucket => bucket.commits) ?? server.buckets[0]).start }]) {

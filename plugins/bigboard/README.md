@@ -5,7 +5,7 @@ chart interval or a person to inspect the underlying records with your agent.
 
 ## Install or update
 
-BigBoard v0.6.1 is distributed from toolshed. The original native macOS app is
+BigBoard v0.8.0 is distributed from toolshed. The original native macOS app is
 [archived](https://github.com/richhaase/bigboard); future development lives here.
 
 Requires Node.js 24 or later, Git, and existing local clones with a github.com remote.
@@ -45,24 +45,48 @@ existing state directory.
 ## Activity and People
 
 Configure existing clones through `bigboard:configure`. For example, ask the
-agent to import your native BigBoard selection, refresh sources, and open
-Activity. `configure_sources` with `import_native:true` copies selected
-repositories from native settings read-only, honors exclusions, and reports
-missing selected clones instead of silently shrinking the selection.
-Alternatively, pass absolute existing clone `paths`. Source settings are shared
-by history boards and require the revision returned by `list_sources` when
-updated. An add/remove save includes all retained paths.
+agent to find the clones under your source folder, add the ones you want, and
+open Activity. `discover_sources` searches folders up to four levels deep and
+lists each clone with a github.com remote and a known default branch, without
+changing anything. `configure_sources` then takes `add_paths` and `remove`
+(repository IDs) to adjust the selection, `paths` to replace it, or
+`import_native:true` to copy selected repositories from native settings
+read-only. Native import honors exclusions and reports missing selected clones
+instead of silently shrinking the selection. Source settings are shared by
+history boards and require the revision returned by `list_sources` when
+updated.
 
-**Activity** opens with a commit chart and compact summary. Selecting an interval
-reveals its supporting commits; closing details returns to the overview.
+**Activity** opens with four totals (commits, lines changed, contributors, and
+active repositories) above a chart. The chart measures commits or, with
+**Lines**, lines added and removed per interval. Hovering or focusing an
+interval shows its figures, arrow keys move between intervals, and selecting
+one reveals its supporting commits. Escape or closing details returns to the
+overview.
 With comparison on, the previous period's bars sit beside this period's, the
 total shows the signed change and percent, and a change row under each bar
 shows how much that interval rose or fell. Highlights point to the busiest
-interval and the largest changes. Repository totals filter the board and, with
-comparison on, show each repository's change.
+interval and the largest changes. Repository totals filter the board, show
+each repository's rhythm as a strip of cells that darken with busier
+intervals, and, with comparison on, show each repository's change.
+**Most-changed areas** lists the leading directories touched by the most
+commits. It is counted from the first 25 paths of each commit and needs a host
+that runs panel tool calls.
 **People** ranks contributors by commit count for the selected period and
 repositories, with each person's share of commits and, with comparison on, a
-colored signed change and percent from the previous period. Select a contributor to see their commits.
+colored signed change and percent from the previous period. Each row shows the
+person's activity across the period and the date of their last commit, and
+marks contributors with no earlier commits in the collected history as new
+when that history covers the previous period. **Lines** ranks contributors by
+lines added plus removed instead, with their share, change, and activity
+measured in lines. Select a contributor to see their commits.
+
+### One-call summaries
+
+`summarize_activity` answers "what happened" without opening a board. For the
+last 1 to 180 days it returns totals, change from the previous period, the
+most active repositories with recent commit subjects, contributors and which
+are new, most-changed areas, and highlights. It reads the existing collection
+and reports its collection time.
 
 ### Panels that do not receive their board
 
@@ -76,7 +100,8 @@ Some MCP Apps hosts display the panel without letting it call the server. The
 server therefore embeds the collected Git history in the panel page. The panel
 always tries the host first. If the host has never run a panel call, the panel
 uses the embedded history for date, repository, comparison, interval, and
-contributor views. It says so, and filter changes stay in that panel. **Ask to
+contributor views. Most-changed areas are left out there because the page
+carries no file paths. It says so, and filter changes stay in that panel. **Ask to
 refresh** sends a chat message because collection needs the server.
 
 Each panel checks its history against the board that opened it. If the host
@@ -85,8 +110,11 @@ the board. Embedded history includes commit subjects, authors, emails, and line
 counts. It omits local clone paths and file lists. Above 4 MiB it keeps the most
 recent 90, 60, 28, or 14 days that fit. The panel still makes no network requests.
 
+Opening a board starts a collection in the background when nothing has been
+collected or the collection is more than six hours old. Set
+`BIGBOARD_AUTO_REFRESH=0` in the server's environment to keep refreshes manual.
 Use **Refresh sources** or `refresh_sources` to collect up to 180 days of Git
-history. The status panel shows progress and coverage for the configured
+history at any time. The status panel shows progress and coverage for the configured
 repositories. Upgrading from 0.3 preserves saved boards, filters, sources,
 and Git history. The next source refresh replaces the old collection with
 Git-only data.
@@ -94,15 +122,17 @@ Git-only data.
 Git activity counts non-merge commits reachable from each clone's remote-tracking
 default branch, using author dates in half-open intervals. Collection never
 fetches or modifies clones, branches, the index, Git config, or maintenance
-state. Update your tracking refs through your normal Git workflow. Scanned
-revisions and shallow/partial coverage remain visible. A commit found in two
+state. Update your tracking refs through your normal Git workflow. The board
+shows when each clone last recorded a fetch and flags clones not fetched in
+seven days, so stale counts are visible. Scanned revisions and shallow/partial
+coverage remain visible. A commit found in two
 selected repositories counts once per repository.
 
-Periods are rolling 24 hours, 7, 14, 30, or 90 days. Charts use hourly intervals
-for 24 hours, daily intervals through 30 days, and weekly intervals for 90 days,
-counted back in UTC from the collection time. The first weekly interval is
-partial. Comparison uses the preceding equal window, so 180 days of history
-covers every period. When collected history starts inside the selected period,
+Periods are rolling 24 hours, 7, 14, 30, 90, or 180 days. Charts use hourly
+intervals for 24 hours, daily intervals through 30 days, and weekly intervals
+beyond, counted back in UTC from the collection time. The first weekly interval
+is partial. Comparison uses the preceding equal window, so 180 days of history
+covers comparison for every period except 180 days. When collected history starts inside the selected period,
 the board says when it starts and reports counts as lower bounds. Git authors use the
 scanned revision's mailmap; names do not merge distinct email identities.
 Line totals use all changed files. Evidence includes the first 25 paths per
@@ -134,9 +164,11 @@ for supported Codex/Claude surfaces and generation prompts.
 
 Actual desktop acceptance should check both an updated installed plugin and a
 fresh chat. Open Activity and People, verify the easel in the app header, and
-check that repository and date filters apply to both views. Select a chart
-interval and a person, then use **Explain selection** to check their supporting
-records. Verify that source refresh reports partial coverage when applicable.
+check that repository and date filters apply to both views. Switch the chart
+and the People ranking between commits and lines, hover an interval, and check the repository strips,
+most-changed areas, and people sparklines in light and dark themes. Select a
+chart interval and a person, then use **Explain selection** to check their
+supporting records. Verify that source refresh reports partial coverage when applicable.
 In a host that refuses panel calls, check that filters, People, and commit
 details work from embedded history and that reopening shows newly collected data.
 Record the desktop host and outcome separately from automated protocol and

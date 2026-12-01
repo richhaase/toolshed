@@ -329,7 +329,7 @@ test("a restored Pull requests view opens Activity without starting collection",
   t.after(first.close);
   assert.equal(first.document.querySelector("h1")?.textContent, "Activity");
   assert.equal(first.selectedContext().view, "activity");
-  assert.ok(first.calls.every(call => call.name === "read_board"));
+  assert.ok(first.calls.every(call => call.name === "read_board" || call.name === "query_areas"));
   assert.deepEqual(first.errors, []);
 });
 

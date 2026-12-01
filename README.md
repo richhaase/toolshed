@@ -105,10 +105,12 @@ break.
 
 ### <img src="plugins/bigboard/assets/icon.png" width="48" height="48" align="middle" alt=""> [BigBoard](plugins/bigboard/) — Repository Activity and Contributors
 
-Activity charts commits from your selected repositories. People ranks
-contributors by commit count. Use `bigboard:explore` to open a board and
-inspect the commits for an interval or person. Use `bigboard:configure` to
-choose sources and viewing filters.
+Activity charts commits or lines changed from your selected repositories, with
+per-repository rhythm and most-changed areas. People ranks contributors by
+commit count and flags new ones. Use `bigboard:explore` to open a board,
+inspect the commits for an interval or person, or get a one-call summary of
+what happened. Use `bigboard:configure` to find clones, choose sources, and set
+viewing filters.
 The original native app repository is archived. Future development lives here.
 
 ### <img src="plugins/docent/assets/icon.png" width="48" height="48" align="middle" alt=""> [Docent](plugins/docent/) — Narrated Walkthrough Videos

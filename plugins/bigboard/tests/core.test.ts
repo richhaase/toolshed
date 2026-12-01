@@ -502,3 +502,127 @@ test("history collected for a shorter window is reported instead of shown as zer
   assert.equal(board.totals.previousCommits, null);
   assert.match(board.coverage.note, /Refresh sources for the full period/);
 });
+
+test("series, new contributors and most-changed areas describe the same period as the totals", async t => {
+  const { store, data } = await installation(t);
+  const at = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+  data.setRecords([
+    { ...commit(repos[0].id, 1, at(0.5)), email: "veteran@example.invalid", files: [{ path: "src/api/routes.ts", additions: 6, deletions: 1 }, { path: "README.md", additions: 4, deletions: 1 }] },
+    { ...commit(repos[0].id, 2, at(2.5)), email: "veteran@example.invalid", files: [{ path: "src/api/deep/handler.ts", additions: 10, deletions: 2 }] },
+    { ...commit(repos[1].id, 3, at(2.4)), email: "newcomer@example.invalid", contributor: "Newcomer", files: [{ path: "docs/guide.md", additions: 10, deletions: 2 }], filesTruncated: true },
+    { ...commit(repos[0].id, 4, at(20)), email: "veteran@example.invalid" },
+  ]);
+  await store.configure(undefined, true, 0);
+  await store.refresh();
+  const board = await store.open();
+  assert.equal(board.buckets.length, 7);
+  assert.deepEqual(board.contributors, { total: 2, new: 1 });
+  const widget = board.repositories!.find(total => total.repository === repos[0].id)!;
+  assert.deepEqual(widget.series, board.buckets.map(bucket => bucket.recordIds.filter(id => id.startsWith(repos[0].id)).length));
+  assert.equal(widget.series!.reduce((sum, value) => sum + value, 0), widget.commits);
+  assert.deepEqual([widget.additions, widget.deletions, widget.people], [20, 4, 1]);
+  const people = await store.people(board.boardId, board.snapshotId);
+  assert.deepEqual(people.people.map(person => [person.identity, person.newInPeriod, person.lastCommitAt]), [["veteran@example.invalid", false, at(0.5)], ["newcomer@example.invalid", true, at(2.4)]]);
+  for (const person of people.people) assert.equal(person.series!.reduce((sum, value) => sum + value, 0), person.commits);
+  const areas = await store.areas(board.boardId, board.snapshotId);
+  assert.equal(areas.sampled, true);
+  assert.deepEqual(areas.areas.map(area => [area.repository, area.area, area.commits, area.additions]), [[repos[0].id, "src/api", 2, 16], [repos[1].id, "docs", 1, 10], [repos[0].id, "(root)", 1, 4]]);
+  await assert.rejects(store.areas(board.boardId, "git:stale"), code("stale_snapshot"));
+  const compared = await store.update(board.boardId, board.revision, { compare: true });
+  assert.deepEqual([compared.totals.previousCommits, compared.totals.previousAdditions, compared.totals.previousDeletions], [0, 0, 0]);
+  const longer = await store.update(board.boardId, compared.revision, { days: 180 });
+  assert.equal(longer.interval, "week");
+  assert.equal(longer.totals.previousCommits, null);
+  assert.equal(longer.contributors!.new, null);
+});
+
+test("a digest answers what happened without a board and rejects scopes it cannot cover", async t => {
+  const { store } = await installation(t);
+  await store.configure(undefined, true, 0);
+  assert.equal((await store.digest(7, "all", true)).collectedAt, null);
+  await store.refresh();
+  const digest = await store.digest(10, repos[0].id, true);
+  assert.equal(digest.totals.commits, 10);
+  assert.equal(digest.totals.previousCommits, 10);
+  assert.deepEqual(digest.repositories.map(repo => [repo.repository, repo.commits, repo.recent.length, "series" in repo]), [[repos[0].id, 10, 6, false]]);
+  assert.equal(digest.people[0].commits, 10);
+  assert.equal(digest.people[0].recent.length, 4);
+  assert.deepEqual(digest.areas.map(area => [area.area, area.commits]), [["(root)", 10]]);
+  assert.equal(digest.contributors.total, 1);
+  assert.equal((await store.digest(180, "all", true)).totals.previousCommits, null);
+  await assert.rejects(store.digest(181, "all", true), code("invalid_query"));
+  await assert.rejects(store.digest(7, "example/unknown", true), code("repository_not_configured"));
+});
+
+test("sources can be adjusted by adding paths and removing repositories without restating the rest", async t => {
+  const { store, data } = await installation(t);
+  const first = await store.configure(undefined, false, 0, { add: [repos[0].path] });
+  assert.deepEqual(first.repositories.map(repo => repo.id), [repos[0].id]);
+  const second = await store.configure(undefined, false, first.revision, { add: [repos[1].path] });
+  assert.deepEqual(second.repositories.map(repo => repo.id), [repos[1].id, repos[0].id]);
+  const third = await store.configure(undefined, false, second.revision, { remove: [repos[0].id] });
+  assert.deepEqual(third.repositories.map(repo => repo.id), [repos[1].id]);
+  await assert.rejects(store.configure(undefined, false, third.revision, { remove: ["example/unknown"] }), code("invalid_sources"));
+  await assert.rejects(store.configure([repos[0].path], false, third.revision, { add: [repos[1].path] }), code("invalid_sources"));
+  assert.equal(store.sources().revision, third.revision);
+  assert.equal(data.calls.git, 0);
+});
+
+test("opening collects in the background only when the collection is missing or old", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "bigboard-auto-"));
+  const data = fixtures();
+  let now = NOW;
+  const store = new BoardStore(directory, { ...data.dependencies, now: () => now });
+  t.after(async () => { store.close(); await rm(directory, { recursive: true, force: true }); });
+  assert.equal(store.refreshIfStale(), false);
+  await store.configure(undefined, true, 0);
+  const gate = deferred();
+  data.delayGit(() => gate.promise);
+  assert.equal(store.refreshIfStale(), true);
+  assert.equal(store.refreshIfStale(), false);
+  const board = await store.open();
+  assert.equal(board.refresh?.status, "running");
+  gate.resolve();
+  for (let attempt = 0; attempt < 200 && (await store.read(board.boardId)).refresh?.status === "running"; attempt += 1) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal((await store.read(board.boardId)).refresh?.status, "complete");
+  data.delayGit(async () => {});
+  assert.equal(store.refreshIfStale(), false);
+  now = new Date(NOW.getTime() + 7 * 3_600_000);
+  const previous = process.env.BIGBOARD_AUTO_REFRESH;
+  process.env.BIGBOARD_AUTO_REFRESH = "0";
+  try { assert.equal(store.refreshIfStale(), false); }
+  finally { if (previous === undefined) delete process.env.BIGBOARD_AUTO_REFRESH; else process.env.BIGBOARD_AUTO_REFRESH = previous; }
+  if (previous !== "0") {
+    assert.equal(store.refreshIfStale(), true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(data.calls.git, 4);
+  }
+});
+
+test("People can rank by lines changed with their own cursor and previous-period lines", async t => {
+  const { store, data } = await installation(t);
+  const at = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+  data.setRecords([
+    ...Array.from({ length: 3 }, (_, index) => ({ ...commit(repos[0].id, index, at(1 + index)), email: "frequent@example.invalid", additions: 1, deletions: 0 })),
+    { ...commit(repos[0].id, 10, at(2)), email: "heavy@example.invalid", additions: 500, deletions: 100 },
+    { ...commit(repos[0].id, 11, at(9)), email: "heavy@example.invalid", additions: 40, deletions: 2 },
+    ...Array.from({ length: 30 }, (_, index) => ({ ...commit(repos[1].id, 100 + index, at(3)), email: `other-${String(index).padStart(2, "0")}@example.invalid`, additions: 5, deletions: 0 })),
+  ]);
+  await store.configure(undefined, true, 0);
+  await store.refresh();
+  const opened = await store.open();
+  const board = await store.update(opened.boardId, opened.revision, { compare: true });
+  const byCommits = await store.people(board.boardId, board.snapshotId);
+  assert.equal(byCommits.people[0].identity, "frequent@example.invalid");
+  const byLines = await store.people(board.boardId, board.snapshotId, undefined, "lines");
+  assert.deepEqual(byLines.people.slice(0, 2).map(person => person.identity), ["heavy@example.invalid", "other-00@example.invalid"]);
+  const heavy = byLines.people[0];
+  assert.deepEqual([heavy.previousCommits, heavy.previousAdditions, heavy.previousDeletions], [1, 40, 2]);
+  assert.equal(heavy.lineSeries!.reduce((sum, value) => sum + value, 0), 600);
+  assert.ok(byLines.nextCursor);
+  const next = await store.people(board.boardId, board.snapshotId, byLines.nextCursor!, "lines");
+  assert.equal(next.people.at(-1)!.identity, "frequent@example.invalid");
+  assert.equal(new Set([...byLines.people, ...next.people].map(person => person.id)).size, 32);
+  await assert.rejects(store.people(board.boardId, board.snapshotId, byLines.nextCursor!), code("invalid_cursor"));
+  await assert.rejects(store.people(board.boardId, board.snapshotId, byCommits.nextCursor!, "lines"), code("invalid_cursor"));
+});

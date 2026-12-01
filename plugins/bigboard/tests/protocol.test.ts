@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { panelDataFromHtml } from "../src/panel-data";
-import { APP_VERSION, BOARD_RESOURCE_URI, type BoardSnapshot, type EvidenceResult, type PeopleResult, type SourceConfiguration } from "../src/shared";
+import { APP_VERSION, BOARD_RESOURCE_URI, type ActivityDigest, type AreasResult, type BoardSnapshot, type DiscoveredRepository, type EvidenceResult, type PeopleResult, type SourceConfiguration } from "../src/shared";
 
 const exec = promisify(execFile);
 type ToolResult = Awaited<ReturnType<Client["callTool"]>>;
@@ -57,10 +57,10 @@ async function installation(t: TestContext) {
   const stateRoot = join(root, "state");
   const stateDirectory = join(stateRoot, "bigboard-mcp-app");
   t.after(async () => { await Promise.all([...clients].map(client => client.close())); await rm(root, { recursive: true, force: true }); });
-  const start = async () => {
+  const start = async (autoRefresh = false) => {
     const client = new Client({ name: "real-source-protocol-test", version: "1.0.0" });
     const transport = new StdioClientTransport({ command: process.execPath, args: mcp.args, cwd: resolve(installed, mcp.cwd),
-      env: { ...getDefaultEnvironment(), PATH: bin + delimiter + (process.env.PATH ?? ""), XDG_STATE_HOME: stateRoot, BIGBOARD_STATE_DIR: "" }, stderr: "pipe" });
+      env: { ...getDefaultEnvironment(), PATH: bin + delimiter + (process.env.PATH ?? ""), XDG_STATE_HOME: stateRoot, BIGBOARD_STATE_DIR: "", BIGBOARD_AUTO_REFRESH: autoRefresh ? "1" : "0" }, stderr: "pipe" });
     let stderr = "";
     transport.stderr?.on("data", data => { stderr += String(data); });
     clients.add(client);
@@ -79,10 +79,10 @@ test("clean installed bundle exposes source tools and keeps polling calls headle
   assert.equal(client.getServerVersion()?.name, "bigboard");
   assert.equal(client.getServerVersion()?.version, APP_VERSION);
   const inventory = await client.listTools();
-  assert.deepEqual(inventory.tools.map(tool => tool.name).sort(), ["configure_sources", "list_sources", "open_board", "query_evidence", "query_people", "read_board", "refresh_sources", "update_board"]);
+  assert.deepEqual(inventory.tools.map(tool => tool.name).sort(), ["configure_sources", "discover_sources", "list_sources", "open_board", "query_areas", "query_evidence", "query_people", "read_board", "refresh_sources", "summarize_activity", "update_board"]);
   const inputFields = (name: string) => Object.keys(inventory.tools.find(tool => tool.name === name)!.inputSchema.properties ?? {}).sort();
   assert.deepEqual(inputFields("query_evidence"), ["board_id", "bucket_start", "cursor", "person_id", "snapshot_id"]);
-  assert.deepEqual(inputFields("query_people"), ["board_id", "cursor", "snapshot_id"]);
+  assert.deepEqual(inputFields("query_people"), ["board_id", "cursor", "snapshot_id", "sort"]);
   const icon = `data:image/png;base64,${(await readFile(new URL("../assets/icon.png",import.meta.url))).toString("base64")}`;
   assert.equal(client.getServerVersion()?.icons?.[0].src,icon);
   const resources = await client.listResources();
@@ -223,4 +223,38 @@ test("separate installed stdio processes cannot overwrite the same board revisio
   assert.equal(saved.revision, initial.revision + 1);
   assert.deepEqual((board(await first.callTool({ name: "read_board", arguments: { board_id: initial.boardId } }))).query, saved.query);
   assert.deepEqual((board(await second.callTool({ name: "read_board", arguments: { board_id: initial.boardId } }))).query, saved.query);
+});
+
+test("opening collects stale sources in the background and one call summarizes the result", async t => {
+  const { paths, start, configure } = await installation(t);
+  const client = await start(true);
+  const found = value<{ repositories: DiscoveredRepository[] }>(await client.callTool({ name: "discover_sources", arguments: { roots: [resolve(paths[0], "..")] } }));
+  assert.deepEqual(found.repositories.map(repo => [repo.id, repo.configured]), [["example/other", false], ["example/widget", false]]);
+  await configure(client);
+  const opened = board(await client.callTool({ name: "open_board", arguments: {} }));
+  assert.equal(opened.refresh?.status, "running");
+  let current = opened;
+  for (let attempt = 0; attempt < 300 && current.collectedAt === null; attempt += 1) {
+    await new Promise(done => setTimeout(done, 20));
+    current = board(await client.callTool({ name: "read_board", arguments: { board_id: opened.boardId } }));
+  }
+  assert.equal(current.totals.commits, 2);
+  assert.ok(current.coverage.repositories.every(repo => repo.fetchedAt === null));
+  const reopened = board(await client.callTool({ name: "open_board", arguments: { board_id: opened.boardId } }));
+  assert.equal(reopened.snapshotId, current.snapshotId);
+  const areas = value<AreasResult>(await client.callTool({ name: "query_areas", arguments: { board_id: current.boardId, snapshot_id: current.snapshotId } }));
+  assert.deepEqual(areas.areas.map(area => [area.area, area.commits]), [["(root)", 1], ["(root)", 1]]);
+  const summary = await client.callTool({ name: "summarize_activity", arguments: {} });
+  const digest = value<ActivityDigest>(summary);
+  assert.equal(digest.totals.commits, 2);
+  assert.equal(digest.totals.previousCommits, 2);
+  assert.deepEqual(digest.repositories.map(repo => repo.recent.map(commit => commit.subject)), [["Current week change"], ["Current week change"]]);
+  const text = (summary.content as Array<{ type: string; text: string }>)[0].text;
+  assert.match(text, /^BigBoard digest: all configured repositories, last 7 days/);
+  assert.match(text, /Totals: 2 non-merge commits \(0 vs 2 in the previous period\)/);
+  assert.match(text, /- example\/widget: 1 commits/);
+  assert.match(text, /Contributor A <contributor@example\.invalid>: 2 commits/);
+  assert.doesNotMatch(text, /[{}]/);
+  const adjusted = value<SourceConfiguration>(await client.callTool({ name: "configure_sources", arguments: { remove: ["example/other"], expected_revision: 1 } }));
+  assert.deepEqual(adjusted.repositories.map(repo => repo.id), ["example/widget"]);
 });

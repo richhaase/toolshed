@@ -37,7 +37,7 @@ export class LocalBoard {
     const snapshotId = String(args.snapshot_id ?? "");
     const optional = (value: unknown) => typeof value === "string" ? value : undefined;
     if (name === "read_board") return args.known_snapshot_id === board.snapshotId ? { unchanged: true, snapshotId: board.snapshotId, refresh: null } : board;
-    if (name === "query_people") return projectPeople(board, this.workspace, snapshotId, optional(args.cursor));
+    if (name === "query_people") return projectPeople(board, this.workspace, snapshotId, optional(args.cursor), args.sort === "lines" ? "lines" : "commits");
     if (name === "query_evidence") return projectEvidence(board, this.workspace, snapshotId, optional(args.bucket_start), optional(args.cursor), optional(args.person_id));
     if (name === "update_board") {
       const { days, repository, compare } = args;
