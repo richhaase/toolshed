@@ -77,6 +77,6 @@ while [ "$i" -le "$count" ]; do
   fi
   selected="${selected}${selected:+
 }${picked}"
-  printf 'candidate %d: %s\n' "$i" "$picked"
+  printf 'prompt %d: %s\n' "$i" "$picked"
   i=$(( i + 1 ))
 done

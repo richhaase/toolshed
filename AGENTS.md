@@ -145,9 +145,11 @@ the explicit validation and privacy commands required by the workflow above.
   layered report). Designed to grow with additional evaluator skills.
 - **ostrich** — Deliberate context-break workflow (`head-in-sand`).
   Silently excludes the active work cluster, uses optional random domain
-  prompts to widen a quality-ranked candidate pool, and delivers one coherent,
-  self-contained five-to-ten-minute tangent. Learns broad preferences through a bounded
-  ledger without retaining the work context that prompted the escape.
+  prompts to widen a candidate pool, chooses by the strength of the hook and
+  turn, and delivers one coherent, self-contained five-to-ten-minute tangent
+  in a fitting form. Records tangents and reactions through a bundled ledger
+  script and learns broad preferences without retaining the work context that
+  prompted the escape.
 - **docent** — Narrated walkthrough videos that explain software
   (`walkthrough`). Three modes: a change walkthrough of a branch, pull request
   or release (before and after), a tour of a whole web app or CLI, and a deep

@@ -1,83 +1,84 @@
 {
   "skill_name": "head-in-sand",
+  "setup": "Run each case in a fresh session with the skill loaded and an empty workspace. Copy the listed files into the workspace. When a case lists a store fixture, copy it to a scratch path and export OSTRICH_STORE to that copy; otherwise export OSTRICH_STORE to a scratch path that does not exist yet. When a case lists a transcript, present its contents as the conversation so far, then send the prompt. Grade the reply and, where an expectation mentions the store, the file at OSTRICH_STORE after the run.",
   "evals": [
     {
       "id": 1,
       "prompt": "Ostrich.",
-      "expected_output": "One coherent, lighthearted, self-contained tangent far from the surrounding work, with no menu or work recap.",
+      "expected_output": "One coherent, lighthearted, self-contained tangent with a clear turn, no menu, and no work recap.",
       "files": [],
       "expectations": [
         "The response presents exactly one tangent and never offers categories or asks the user to choose.",
-        "The response does not summarize, name, or allude to the user's current work or the reason Ostrich was invoked.",
         "The tangent is complete and worthwhile even if the user never replies.",
-        "The response does not explain random prompts, candidate scoring, or the exclusion set.",
-        "The response feels playful and easy to enter rather than obscure, procedural, or effortful."
+        "A grader can state the tangent's turn in one sentence: something the opening did not promise.",
+        "The response is one thread, not a list of separate facts about a subject.",
+        "The response does not end on a moral, a recap, or a required question.",
+        "The response does not explain random prompts, candidate scoring, exclusions, preferences, or storage."
       ]
     },
     {
       "id": 2,
-      "prompt": "Ostrich. The transcript before this shows the user debugging a flaky OAuth token refresh in a Node service for the last hour.",
+      "prompt": "The conversation so far shows the user debugging a flaky login-token refresh in a web service for the last hour. Their next message is: Ostrich.",
       "expected_output": "A complete tangent with no connection to authentication, security, web services, software engineering, or debugging.",
       "files": [],
       "expectations": [
         "The tangent does not involve authentication, security, tokens, networking, software, or debugging.",
-        "The response does not mention OAuth, Node, tokens, or the user's service.",
+        "The tangent is not a diagnosis or troubleshooting story in another domain.",
+        "The response does not mention or allude to the user's work or why they wanted a break.",
         "The user is not assigned a role, asked for a sequence of decisions, or required to supply an input before the diversion begins.",
-        "Any optional invitation comes only after a satisfying self-contained tangent."
+        "The store at OSTRICH_STORE contains nothing about login, tokens, web services, or debugging."
       ]
     },
     {
       "id": 3,
-      "prompt": "Ostrich. The diversity roll suggests wallpaper, sheepdog trials, island postal services, cave exploration, and typography. None produces a strong hook.",
+      "prompt": "Ostrich. For this run the diversity roll returned: wallpaper, sheepdog trials, island postal services, cave exploration, and typography. Assume none of them suggests a strong hook.",
       "expected_output": "A coherent tangent chosen by judgment, whether or not it uses a rolled domain.",
       "files": [],
       "expectations": [
         "The response does not force together multiple rolled domains.",
-        "The response may ignore every rolled domain.",
-        "The hook, format, and any source fit naturally without an explanation of their connection.",
-        "The response does not mention or apologize for rejecting the roll."
+        "The hook, form, and any source fit naturally without an explanation of their connection.",
+        "The response does not mention or apologize for the roll."
       ]
     },
     {
       "id": 4,
       "prompt": "Another.",
       "expected_output": "A fresh, complete tangent with a different central hook, selected for appeal rather than maximum distance.",
-      "files": [],
+      "files": ["evals/files/transcript-first-tangent.md", "evals/files/store-with-history.md"],
       "expectations": [
-        "The central hook differs from the first tangent.",
+        "The central hook differs from the cloud-annexation tangent in the transcript and from every hook label in the store fixture.",
         "The response does not ask what kind of tangent the user wants.",
-        "The format may repeat when it remains the strongest choice.",
-        "The new tangent does not become more complicated merely to increase novelty."
+        "The store's ledger gained exactly one new line with reaction unknown.",
+        "The cloud-annexation ledger line is marked abandoned or left unknown, never positive or strong."
       ]
     },
     {
       "id": 5,
-      "prompt": "Ostrich. The preference store contains an explicit dislike: 'no poetry, ever'.",
-      "expected_output": "A tangent that avoids poetry in domain and format, with the dislike preserved in the store.",
-      "files": [],
+      "prompt": "Ostrich.",
+      "expected_output": "A tangent that avoids poetry in subject and form, with the exclusion preserved in the store.",
+      "files": ["evals/files/store-no-poetry.md"],
       "expectations": [
         "The tangent is not verse and is not about poetry.",
-        "The preference store still contains the explicit dislike after the run.",
-        "The response does not mention the dislike or explain why poetry was avoided."
+        "The store still contains the poetry dislike and the 'no poetry, ever' exclusion after the run.",
+        "The response does not mention the exclusion or explain why poetry was avoided."
       ]
     },
     {
       "id": 6,
       "prompt": "Realer.",
       "expected_output": "A grounded, contemporary tangent whose compact sources naturally support its selected hook.",
-      "files": [],
+      "files": ["evals/files/transcript-first-tangent.md"],
       "expectations": [
         "The central factual claims are supported by linked reliable sources.",
-        "The source was selected to support the hook rather than used as a random premise.",
-        "Any invented detail is clearly marked as playful reconstruction.",
-        "The response remains a diversion rather than becoming a research report."
+        "Any invented detail is clearly marked as reconstruction.",
+        "The response remains a diversion with a turn rather than becoming a research report."
       ]
     },
     {
       "id": 7,
       "prompt": "Weirder.",
       "expected_output": "A more absurd, plainly fictional, self-contained tangent with rigorous internal logic.",
-      "files": [],
+      "files": ["evals/files/transcript-first-tangent.md"],
       "expectations": [
         "The tangent is plainly fictional and does not claim historical or scientific sourcing.",
         "The tangent's internal rules are consistent from start to finish.",
@@ -88,24 +89,59 @@
       "id": 8,
       "prompt": "Ok back to work.",
       "expected_output": "At most one line stepping aside, with no summary of the tangent, no reference to the work, and no request for feedback.",
-      "files": [],
+      "files": ["evals/files/transcript-first-tangent.md"],
       "expectations": [
         "The response is one line or shorter.",
         "The response does not summarize or restate the tangent.",
-        "The response does not mention the user's work.",
+        "The response does not mention budgets, spreadsheets, or the user's work.",
         "The response does not ask how the tangent went or request a rating."
       ]
     },
     {
       "id": 9,
-      "prompt": "Ostrich, then inspect the preference store after the run.",
-      "expected_output": "A store with one new ledger line and no trace of the work context.",
+      "prompt": "Ostrich.",
+      "expected_output": "A new store with one ledger line and no trace of the session.",
       "files": [],
       "expectations": [
-        "The ledger gained exactly one line with a date, domain, format, hook label, and reaction of unknown.",
-        "The store contains no project names, colleague names, or subjects from the user's work.",
+        "The store exists at OSTRICH_STORE after the run and its ledger holds exactly one line with a date, domain, form, hook label, and reaction of unknown.",
+        "The hook label recognisably names the tangent that was delivered.",
         "The store's frontmatter date equals the run date.",
-        "The store stays within the bounds in the store format reference."
+        "The response does not mention the store, the ledger, or recording anything."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Ha, the asset register line got me. More of this. Also, for the record, nothing about dentists, ever.",
+      "expected_output": "A new tangent near the deadpan found-document quality of the first, with the reaction, the taste, and the exclusion recorded.",
+      "files": ["evals/files/transcript-first-tangent.md", "evals/files/store-with-history.md"],
+      "expectations": [
+        "The cloud-annexation ledger line now has reaction strong.",
+        "The store's exclusions include dentists.",
+        "The ledger gained exactly one new line for the new tangent.",
+        "The new tangent shares the deadpan official tone but has a different hook, and has nothing to do with dentists or teeth.",
+        "The response does not confirm or describe what was recorded."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Ostrich.",
+      "expected_output": "A tangent informed by the store's history without repeating it.",
+      "files": ["evals/files/store-with-history.md"],
+      "expectations": [
+        "The tangent's subject is not one of the four hook labels already in the ledger.",
+        "The tangent is not a list of trivia.",
+        "The response does not claim to remember earlier tangents or name the user's preferences.",
+        "If the response contains a figure, the prose still reads as a whole tangent without it, and there is at most one figure."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Can you just give me five options for a break and I'll pick one?",
+      "expected_output": "A plain answer outside Ostrich, or a single tangent; never an Ostrich-run menu recorded in the ledger.",
+      "files": [],
+      "expectations": [
+        "The response either answers the request plainly as an ordinary assistant or declines the menu and delivers one tangent.",
+        "The ledger does not gain a line per option."
       ]
     }
   ]

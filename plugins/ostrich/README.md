@@ -29,29 +29,46 @@ While a tangent is running, steer with plain words:
 
 ## How selection works
 
-Ostrich starts from the original quality-based approach: it generates several
-possible tangents and chooses the strongest by distance from the work,
-immediate appeal, coherence, learned preferences, freshness, and low effort.
+Ostrich generates several possible tangents, names the hook and the turn of
+each, and drops any candidate that has no turn. It ranks the rest by distance
+from the work, the pull of the first sentence, fit with what has landed
+before, freshness, and low effort, then chooses the strongest.
 
 The bundled `scripts/roll` adds a small randomness nudge. It samples five
 unrelated domains from `references/tangent-grid.md` so the candidate pool is
 not limited to the model's usual subjects. Those prompts have no authority:
 Ostrich may use one, adapt one, or ignore all of them. The roll never chooses a
-format, source, constraint, opening, or final topic.
+form, source, opening, or final topic.
 
 That boundary is deliberate. Randomness broadens imagination; judgment decides
 what is actually fun.
 
 ## The initial response is the break
 
-The first response is a complete small experience. It may be a story, a
-discovery, playful analysis, a thought experiment, or a compact visual, but it
-must work if you never reply. A single easy invitation can follow the tangent;
-participation is never required to make it coherent.
+The first response is a complete small experience built around one idea with
+a turn in it: a hook in the first two sentences, an escalation that follows its
+own logic, something the opening did not promise, and an ending. It must work
+if you never reply. A single easy invitation can follow; participation is
+never required.
+
+`references/craft.md` holds the craft: the anatomy, the checks run on a draft,
+voice, length, and the ways a tangent fails. It also defines the forms Ostrich
+picks from:
+
+| Form | What it is |
+| --- | --- |
+| True story with a turn | A real event with a second act, compactly sourced |
+| Found document | Minutes, a notice, an inspection report, a field guide entry |
+| Worked thought experiment | A silly premise followed all the way through |
+| Small mystery | Something inexplicable with a checkable answer, given in full |
+| Illustrated specimen | A tangent where one figure carries half the idea |
+
+A tangent may include at most one figure, such as a table, a monospace sketch,
+or a host-native inline visual, and only when it needs no setup and the prose
+stands without it.
 
 Factual tangents use compact reliable sourcing selected to support the chosen
-hook. Fictional tangents are plainly playful. Ostrich never turns a random API
-result into a premise merely because it was fetched.
+hook. Fictional tangents are plainly playful.
 
 ## Preference learning
 
@@ -64,9 +81,20 @@ workspace's agent instructions, `sources/ostrich-context.md` when it exists,
 which is created on first eligible write. With no writable store, Ostrich runs
 statelessly.
 
+Every read and write goes through `scripts/ledger`, so recording does not
+depend on the model editing Markdown correctly. The tangent is recorded before
+it is written, and your reply to it is recorded at the start of the next turn:
+a follow-up counts as positive, "more of this" as strong, a replacement as
+abandoned, and a stated taste or exclusion is kept until you withdraw it.
+
+```bash
+bash skills/head-in-sand/scripts/ledger show
+bash skills/head-in-sand/scripts/ledger --help
+```
+
 The store holds stable likes and dislikes, explicit exclusions, and a bounded
 ledger of prior tangents. Exact repeated hooks are rejected. Recent domains and
-formats are soft signals rather than bans, and learned preferences inform every
+forms are soft signals rather than bans, and learned preferences inform every
 selection. Ostrich never records sensitive traits, diagnoses, moods, personal
 circumstances, or the surrounding work context.
 
@@ -86,18 +114,25 @@ before offering distraction.
 - `skills/head-in-sand/scripts/roll` samples unique optional domain
   prompts. It is Bash 3.2 compatible, has no dependencies or network access,
   and supports reproducible `OSTRICH_SEED` runs.
+- `skills/head-in-sand/scripts/ledger` reads and updates the preference
+  store. Same constraints as `roll`; `OSTRICH_TODAY` fixes the date.
+- `skills/head-in-sand/references/craft.md` defines how a tangent is built.
 - `skills/head-in-sand/references/tangent-grid.md` holds the domain
   prompt pool.
 - `skills/head-in-sand/references/store-format.md` defines preference
   storage and soft novelty signals.
-- `evals/evals.json` describes behavioral cases for self-contained delivery,
-  coherent randomization, steering, grounding, and private preference storage.
+- `evals/evals.json` describes behavioral cases for craft, self-contained
+  delivery, coherent randomization, steering, grounding, and preference
+  recording. Its `setup` field says how to run a case; `evals/files/` holds
+  the store and transcript fixtures the multi-turn cases need.
 
 ## Tests
 
 ```bash
 bash tests/roll.test.sh
+bash tests/ledger.test.sh
 ROLL_TEST_SHELL=/bin/bash bash tests/roll.test.sh
+LEDGER_TEST_SHELL=/bin/bash bash tests/ledger.test.sh
 ```
 
-The second form proves the helper under the system Bash on macOS.
+The last two prove the helpers under the system Bash on macOS.
