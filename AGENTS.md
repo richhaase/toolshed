@@ -153,9 +153,11 @@ the explicit validation and privacy commands required by the workflow above.
   self-contained five-to-ten-minute tangent. Learns broad preferences through a bounded
   ledger without retaining the work context that prompted the escape.
 
-- **bigboard** — Activity charts commits from configured local clones. People
-  groups commits by Git contributor. `explore` opens and
-  discusses boards, and `configure` changes sources and per-board filters.
+- **bigboard** — Activity charts commits or lines changed from configured local
+  clones, with per-repository rhythm and most-changed areas. People groups
+  commits by Git contributor. `explore` opens and discusses boards and
+  summarizes activity in one call, and `configure` discovers clones and changes
+  sources and per-board filters.
   See the [plugin guide](plugins/bigboard/README.md) and
   [plugin instructions](plugins/bigboard/AGENTS.md).
 - **docent** — Narrated walkthrough videos that explain software

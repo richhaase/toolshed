@@ -1,5 +1,5 @@
 import { BoardError } from "../errors";
-import type { ActivityRecord, BoardHighlight, BoardQuery, BoardSnapshot, BoardUnchanged, BoardViewMode, EvidenceResult, PeopleResult, PersonSummary, SelectionContext } from "../shared";
+import type { ActivityRecord, AreaTotal, AreasResult, BoardHighlight, BoardQuery, BoardSnapshot, BoardUnchanged, BoardViewMode, EvidenceResult, PeopleResult, PersonSummary, SelectionContext } from "../shared";
 
 export type { BoardViewMode } from "../shared";
 
@@ -23,6 +23,9 @@ export interface BoardBridge {
 export interface BoardViewState {
   snapshot: BoardSnapshot | null;
   view: BoardViewMode;
+  metric: "commits" | "lines";
+  areas: AreaTotal[];
+  areasSampled: boolean;
   selectedBucket: string | null;
   selectedPersonId: string | null;
   people: PersonSummary[];
@@ -76,7 +79,7 @@ export function snapshotFromResult(result: ToolResult): BoardSnapshot {
 
 export class BoardController {
   private state: BoardViewState = {
-    snapshot: null, view: "activity", selectedBucket: null,
+    snapshot: null, view: "activity", metric: "commits", areas: [], areasSampled: false, selectedBucket: null,
     selectedPersonId: null, people: [], totalPeople: 0, peopleNextCursor: null, peopleLoading: false,
     records: [], totalRecords: 0, nextCursor: null,
     phase: "connecting", busy: false, sourceRefreshing: false, sourceRefreshPreviousId: null, evidenceLoading: false,
@@ -91,6 +94,7 @@ export class BoardController {
   private boardReadSequence = 0;
   private evidenceSequence = 0;
   private peopleSequence = 0;
+  private areasSequence = 0;
   private contextSequence = 0;
   private contextQueue: Promise<void> = Promise.resolve();
   private poll: ReturnType<typeof setInterval> | null = null;
@@ -130,6 +134,7 @@ export class BoardController {
     return {
       ...selectionContext(snapshot, this.state.selectedBucket, this.state.view),
       ...(snapshot.unsaved ? { unsaved: true } : {}),
+      ...(this.state.metric === "lines" ? { metric: "lines" as const } : {}),
       summary: {
         commits: snapshot.totals.commits,
         previousCommits: snapshot.totals.previousCommits,
@@ -191,7 +196,8 @@ export class BoardController {
     }
     const selectedBucket = snapshot.buckets.some((bucket) => bucket.start === this.state.selectedBucket) ? this.state.selectedBucket : null;
     this.clearPeople();
-    this.clearEvidence({ snapshot, view, selectedBucket, phase: "ready", contextReady: false, contextFailed: false, ...(previous ? {} : { error: null, notice: null }) });
+    this.areasSequence += 1;
+    this.clearEvidence({ snapshot, view, selectedBucket, areas: [], areasSampled: false, phase: "ready", contextReady: false, contextFailed: false, ...(previous ? {} : { error: null, notice: null }) });
     void this.activateView();
   }
 
@@ -306,6 +312,12 @@ export class BoardController {
     } finally { this.setState({ busy: false }); }
   }
 
+  async setMetric(metric: "commits" | "lines"): Promise<void> {
+    if (this.destroyed || metric === this.state.metric) return;
+    this.setState({ metric, contextReady: false, contextFailed: false });
+    await this.shareSelection();
+  }
+
   async setView(view: BoardViewMode): Promise<void> {
     if (this.destroyed) return;
     this.viewChosen = true;
@@ -339,7 +351,19 @@ export class BoardController {
   }
 
   private async loadView(): Promise<void> {
-    await Promise.all([this.loadPeople(), this.loadEvidence()]);
+    await Promise.all([this.loadPeople(), this.loadEvidence(), this.loadAreas()]);
+  }
+
+  private async loadAreas(): Promise<void> {
+    const snapshot = this.state.snapshot;
+    if (this.state.view !== "activity" || this.state.local || this.state.areas.length || !snapshot || !this.connected || this.destroyed || !snapshot.collectedAt || !snapshot.totals.commits) return;
+    const sequence = ++this.areasSequence;
+    try {
+      const result = await this.bridge.callTool("query_areas", { board_id: snapshot.boardId, snapshot_id: snapshot.snapshotId });
+      if (sequence !== this.areasSequence || this.destroyed || result.isError) return;
+      const areas = result.structuredContent as AreasResult | undefined;
+      if (areas?.snapshotId === snapshot.snapshotId && Array.isArray(areas.areas)) this.setState({ areas: areas.areas, areasSampled: areas.sampled === true });
+    } catch {}
   }
 
   private async loadPeople(append = false): Promise<void> {
@@ -434,6 +458,7 @@ export class BoardController {
     this.boardReadSequence += 1;
     this.evidenceSequence += 1;
     this.peopleSequence += 1;
+    this.areasSequence += 1;
     this.contextSequence += 1;
     if (this.poll) clearInterval(this.poll);
     if (this.openingTimer) clearTimeout(this.openingTimer);

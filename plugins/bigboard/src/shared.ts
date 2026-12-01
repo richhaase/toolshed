@@ -2,8 +2,10 @@ import { version } from "../package.json";
 
 export const APP_VERSION = version;
 export const MAX_EVIDENCE_FILES = 25;
-export const PERIOD_DAYS = [1, 7, 14, 30, 90] as const;
+export const PERIOD_DAYS = [1, 7, 14, 30, 90, 180] as const;
 export const COLLECTION_DAYS = 180;
+export const AUTO_REFRESH_HOURS = 6;
+export const STALE_FETCH_DAYS = 7;
 export type PeriodDays = typeof PERIOD_DAYS[number];
 export type BucketInterval = "hour" | "day" | "week";
 export type RepositoryFilter = string;
@@ -58,6 +60,7 @@ export interface GitCollectionResult {
   linesComplete: boolean;
   records: ActivityRecord[];
   error: string | null;
+  fetchedAt?: string | null;
 }
 
 export interface CollectedWorkspace {
@@ -80,6 +83,18 @@ export interface RepositoryTotal {
   repository: string;
   commits: number;
   previousCommits: number | null;
+  additions?: number;
+  deletions?: number;
+  people?: number;
+  series?: number[];
+}
+
+export interface AreaTotal {
+  repository: string;
+  area: string;
+  commits: number;
+  additions: number;
+  deletions: number;
 }
 
 export interface BoardHighlight {
@@ -99,6 +114,7 @@ export interface RepositoryCoverage {
   historyComplete: boolean;
   linesComplete: boolean;
   errors: string[];
+  fetchedAt?: string | null;
 }
 
 export interface ActivityBucket {
@@ -109,6 +125,8 @@ export interface ActivityBucket {
   deletions: number;
   unknownLineCommits: number;
   previousCommits: number | null;
+  previousAdditions?: number | null;
+  previousDeletions?: number | null;
   recordIds: string[];
   recordIdsTruncated?: boolean;
 }
@@ -138,10 +156,11 @@ export interface BoardSnapshot {
   buckets: ActivityBucket[];
   repositories?: RepositoryTotal[];
   highlights?: BoardHighlight[];
+  contributors?: { total: number; new: number | null };
   unsaved?: boolean;
   interval?: BucketInterval;
   historyStart?: string | null;
-  totals: { commits: number; additions: number; deletions: number; unknownLineCommits: number; previousCommits: number | null };
+  totals: { commits: number; additions: number; deletions: number; unknownLineCommits: number; previousCommits: number | null; previousAdditions?: number | null; previousDeletions?: number | null };
 }
 
 export interface BoardUnchanged {
@@ -160,6 +179,9 @@ export interface PersonSummary {
   deletions: number;
   unknownLineCommits: number;
   repositories: string[];
+  series?: number[];
+  lastCommitAt?: string;
+  newInPeriod?: boolean | null;
 }
 
 export interface PeopleResult {
@@ -198,6 +220,7 @@ export interface SelectionContext {
   recordIds: string[];
   recordIdsTruncated?: boolean;
   view?: BoardViewMode;
+  metric?: "commits" | "lines";
   personId?: string | null;
   unsaved?: boolean;
   summary?: {
@@ -207,6 +230,48 @@ export interface SelectionContext {
     people: { name: string; commits: number; previousCommits: number | null }[];
     highlights: BoardHighlight[];
   };
+}
+
+export interface AreasResult {
+  boardId: string;
+  revision: number;
+  snapshotId: string;
+  query: BoardQuery;
+  scope: BoardSnapshot["scope"];
+  areas: AreaTotal[];
+  totalAreas: number;
+  sampled: boolean;
+}
+
+export interface DigestCommit {
+  sha: string;
+  subject: string;
+  contributor: string;
+  timestamp: string;
+}
+
+export interface ActivityDigest {
+  query: { days: number; repository: RepositoryFilter; compare: boolean };
+  scope: BoardSnapshot["scope"];
+  coverage: BoardSnapshot["coverage"];
+  collectedAt: string | null;
+  interval: BucketInterval;
+  historyStart: string | null;
+  totals: BoardSnapshot["totals"];
+  contributors: { total: number; new: number | null };
+  repositories: (RepositoryTotal & { recent: DigestCommit[] })[];
+  otherRepositories: number;
+  people: (Omit<PersonSummary, "series"> & { recent: string[] })[];
+  otherPeople: number;
+  areas: AreaTotal[];
+  highlights: BoardHighlight[];
+}
+
+export interface DiscoveredRepository {
+  id: string;
+  path: string;
+  defaultBranch: string;
+  configured: boolean;
 }
 
 export const BOARD_RESOURCE_URI = "ui://bigboard/activity.html";

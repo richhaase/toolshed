@@ -1,6 +1,6 @@
 ---
 name: explore
-description: Open BigBoard Activity and People, compare repository activity, and inspect the commits behind a selected interval or contributor.
+description: Open BigBoard Activity and People, summarize what happened across repositories in a period, compare repository activity, and inspect the commits behind a selected interval or contributor.
 ---
 
 # BigBoard exploration
@@ -9,6 +9,16 @@ Invoke `bigboard:explore`, or ask naturally to open or discuss BigBoard.
 Use the `bigboard` MCP server's tools, named below, to inspect activity in the
 configured repositories.
 For settings changes, use [`bigboard:configure`](../configure/SKILL.md).
+
+## Summarize without a board
+
+For "what happened this week", "who worked on what", a standup or a status
+question, call `summarize_activity` with `days` (1 to 180, default 7), an
+optional `repository`, and `compare`. One call returns totals, change from the
+previous period, repositories with recent commit subjects, contributors and
+which are new, most-changed areas, and highlights. Report its collection time,
+and call `refresh_sources` first when that is too old for the question. Open a
+board only when the user wants to see or explore the chart.
 
 ## Open a board
 
@@ -22,11 +32,13 @@ does not switch tabs. Keep the existing panel for follow-up questions.
 
 ## Activity and People
 
-Use `list_sources` for shared clone selection. Call `refresh_sources` when
-fresh history is requested or no collection exists, allowing up to 150
-seconds. It reads existing remote-tracking default branches without fetching
-or modifying clones. Check `read_board` for an in-flight refresh before
-starting another. Report coverage and collection time.
+Use `list_sources` for shared clone selection. `open_board` starts a
+background collection when nothing is collected or the collection is over six
+hours old; `read_board` shows its progress. Call `refresh_sources` when fresh
+history is requested and no refresh is running, allowing up to 150 seconds. It
+reads existing remote-tracking default branches without fetching or modifying
+clones. Report coverage and collection time. Coverage lists when each clone
+last recorded a fetch; say so when old fetches make recent counts unreliable.
 
 Use `read_board`, then `query_evidence` with the history board's `snapshotId`.
 For Activity, pass the selected `bucket_start` when present. For People, use
@@ -35,11 +47,13 @@ For Activity, pass the selected `bucket_start` when present. For People, use
 mailmapped Git email within the board's repository and date filters.
 
 Report scanned revisions and unknown line counts where relevant. Treat counts
-with incomplete coverage as lower bounds. If the selection's snapshot has
+with incomplete coverage as lower bounds. Use `query_areas` with the snapshot
+for the leading directories that changed most. If the selection's snapshot has
 changed, refresh the selection before attributing records. Follow `nextCursor`
 with the same snapshot and filters to inspect more evidence.
 
-Panel context can include `summary` with totals, leading repositories, people,
+Panel context has `metric: lines` when the chart shows lines changed instead
+of commits. Panel context can include `summary` with totals, leading repositories, people,
 and highlights. Use it to describe the current view, and retrieve evidence before
 explaining causes.
 

@@ -3,12 +3,12 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { collectGitHistory, describeRepository, importNativeSources } from "./sources/git";
-import { projectCoverage, projectEvidence, projectPeople, projectSnapshot, snapshotIdFor, validateQuery } from "./projection";
+import { collectGitHistory, describeRepository, discoverRepositories, importNativeSources } from "./sources/git";
+import { projectAreas, projectCoverage, projectDigest, projectEvidence, projectPeople, projectSnapshot, snapshotIdFor, validateQuery } from "./projection";
 import { BoardError } from "./errors";
 export { BoardError } from "./errors";
-import { COLLECTION_DAYS } from "./shared";
-import type { BoardQuery, BoardSnapshot, BoardUnchanged, CollectedWorkspace, ConfiguredRepository, EvidenceResult, GitCollectionResult, PanelWorkspace, PeopleResult, RefreshProgress, SourceConfiguration } from "./shared";
+import { AUTO_REFRESH_HOURS, COLLECTION_DAYS } from "./shared";
+import type { ActivityDigest, AreasResult, DiscoveredRepository, BoardQuery, BoardSnapshot, BoardUnchanged, CollectedWorkspace, ConfiguredRepository, EvidenceResult, GitCollectionResult, PanelWorkspace, PeopleResult, RefreshProgress, SourceConfiguration } from "./shared";
 
 export type { EvidenceResult } from "./shared";
 const DAY = 86_400_000;
@@ -20,6 +20,7 @@ interface Dependencies {
   now?: () => Date;
   describeRepository?: typeof describeRepository;
   importNativeSources?: typeof importNativeSources;
+  discoverRepositories?: typeof discoverRepositories;
   collectGitHistory?: typeof collectGitHistory;
 }
 export interface RefreshResult { collectionId: string; collectedAt: string; configurationRevision: number; repositoryCount: number; complete: boolean; note: string }
@@ -35,7 +36,7 @@ export class BoardStore {
   private deps: Required<Dependencies>;
 
   constructor(public readonly directory = stateDirectory(), dependencies: Dependencies = {}) {
-    this.deps = { now: () => new Date(), describeRepository, importNativeSources, collectGitHistory, ...dependencies };
+    this.deps = { now: () => new Date(), describeRepository, importNativeSources, discoverRepositories, collectGitHistory, ...dependencies };
   }
   private db(): DatabaseSync {
     if (!this.database) {
@@ -51,10 +52,27 @@ export class BoardStore {
     const row = this.db().prepare("SELECT configuration FROM workspace WHERE id = 1").get()!;
     return JSON.parse(String(row.configuration)) as SourceConfiguration;
   }
-  async configure(paths: string[] | undefined, importNative: boolean, expectedRevision?: number): Promise<SourceConfiguration> {
+  async discover(roots: string[]): Promise<{ roots: string[]; repositories: DiscoveredRepository[] }> {
+    const signal = AbortSignal.timeout(45_000);
+    const configured = new Set(this.sources().repositories.map(repo => repo.id));
+    try {
+      const found = await this.deps.discoverRepositories(roots, signal);
+      return { roots, repositories: found.map(repo => ({ id: repo.id, path: repo.path, defaultBranch: repo.defaultBranch, configured: configured.has(repo.id) })) };
+    } catch (error) {
+      throw new BoardError("invalid_sources", signal.aborted ? "Clone discovery timed out. Search narrower folders." : error instanceof Error ? error.message : "The folders could not be searched.");
+    }
+  }
+  async configure(paths: string[] | undefined, importNative: boolean, expectedRevision?: number, changes: { add?: string[]; remove?: string[] } = {}): Promise<SourceConfiguration> {
     const current = this.sources();
     if (expectedRevision !== undefined && expectedRevision !== current.revision) throw new BoardError("configuration_conflict", "Source settings changed. Call list_sources before updating them.");
-    if (importNative === (paths !== undefined)) throw new BoardError("invalid_sources", "Provide paths or import_native, choosing one source of repository selection.");
+    if (changes.add !== undefined || changes.remove !== undefined) {
+      if (importNative || paths !== undefined) throw new BoardError("invalid_sources", "Use add_paths and remove on their own, without paths or import_native.");
+      const removed = new Set((changes.remove ?? []).map(id => id.toLowerCase()));
+      const unknown = [...removed].filter(id => !current.repositories.some(repo => repo.id === id));
+      if (unknown.length) throw new BoardError("invalid_sources", `These repositories are not configured: ${unknown.join(", ")}. Call list_sources for current IDs.`);
+      paths = [...current.repositories.filter(repo => !removed.has(repo.id)).map(repo => repo.path), ...(changes.add ?? [])];
+    }
+    if (importNative === (paths !== undefined)) throw new BoardError("invalid_sources", "Provide paths, import_native, or add_paths and remove, choosing one way to select repositories.");
     let repositories: ConfiguredRepository[];
     const signal = AbortSignal.timeout(45_000);
     try {
@@ -250,6 +268,23 @@ export class BoardStore {
       db.exec("ROLLBACK");
       throw error;
     }
+  }
+  refreshIfStale(): boolean {
+    if (this.refreshing || process.env.BIGBOARD_AUTO_REFRESH === "0") return false;
+    const { configuration, collection, refresh } = this.workspace();
+    const now = this.deps.now().getTime();
+    if (!configuration.repositories.length || refresh?.status === "running") return false;
+    if (refresh?.finishedAt && refresh.status !== "complete" && now - Date.parse(refresh.finishedAt) < 600_000) return false;
+    if (collection && collection.configRevision === configuration.revision && now - Date.parse(collection.generatedAt) < AUTO_REFRESH_HOURS * 3_600_000) return false;
+    void this.refresh().catch(() => {});
+    return true;
+  }
+  async areas(boardId: string, snapshotId: string): Promise<AreasResult> {
+    const { saved, workspace } = this.boardState(boardId);
+    return projectAreas(this.snapshot(saved, workspace), workspace, snapshotId);
+  }
+  async digest(days: number, repository: string, compare: boolean): Promise<ActivityDigest> {
+    return projectDigest({ days, repository, compare }, this.workspace(), this.deps.now().toISOString());
   }
   async people(boardId: string, snapshotId: string, cursor?: string): Promise<PeopleResult> {
     const { saved, workspace } = this.boardState(boardId);

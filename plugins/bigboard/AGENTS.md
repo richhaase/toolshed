@@ -39,9 +39,17 @@ actual desktop-host interaction checklist.
   repository maintenance state.
 - Keep board calculations in `src/projection.ts`, shared by the server and the
   panel's embedded-history fallback, so both produce the same results. Never
-  embed clone paths or file lists in the panel page.
+  embed clone paths or file lists in the panel page. Anything computed from
+  file paths, such as most-changed areas, therefore comes from a server tool
+  and is absent in the embedded-history fallback.
 - Preserve cancellation, contributor identity rules, honest
   stale or partial coverage, and snapshot-bound evidence paging. Update affected
   projections and tests when changing data models.
-- Activity and People use manual source refreshes. Bind selected intervals and
-  people to the board's current snapshot when querying evidence.
+- Source refreshes are manual, except that `open_board` starts a background
+  collection when nothing is collected or the collection is over
+  `AUTO_REFRESH_HOURS` old. `BIGBOARD_AUTO_REFRESH=0` turns that off. Collection
+  still only reads local clones. Bind selected intervals and people to the
+  board's current snapshot when querying evidence.
+- Chart fills for added and removed lines use the `--added` and `--removed`
+  tokens, a pair checked for color-vision separation in both themes. Keep the
+  green and red tokens for signed text only.

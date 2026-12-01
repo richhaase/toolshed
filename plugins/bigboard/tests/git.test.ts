@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test, type TestContext } from "node:test";
-import { collectGitHistory, describeRepository, githubRepository, importNativeSources } from "../src/sources/git";
+import { collectGitHistory, describeRepository, discoverRepositories, githubRepository, importNativeSources } from "../src/sources/git";
 
 const exec = promisify(execFile);
 async function fixture(t: TestContext, root?: string) {
@@ -204,4 +204,28 @@ test("upstream wins over origin and identity changes require reconfiguration", a
   const changed = await collectGitHistory(original, range);
   assert.equal(changed.complete, false);
   assert.match(changed.error ?? "", /identity changed/);
+});
+
+test("discovery finds GitHub clones with a known default branch and reports when a clone was last fetched", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "bigboard-discovery-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const repo = await fixture(t, join(root, "work", "source"));
+  await writeFile(join(repo.directory, "content.txt"), "one\n");
+  await repo.commit("Discoverable source");
+  await repo.publish();
+  const unpublished = await fixture(t, join(root, "work", "nested", "unpublished"));
+  await unpublished.git(["remote", "set-url", "origin", "https://github.com/sample/unpublished.git"]);
+  const elsewhere = await fixture(t, join(root, "work", "elsewhere"));
+  await elsewhere.git(["remote", "set-url", "origin", "https://example.invalid/sample/elsewhere.git"]);
+  await mkdir(join(root, "work", "node_modules", "ignored"), { recursive: true });
+  const found = await discoverRepositories([join(root, "work")]);
+  assert.deepEqual(found.map(item => [item.id, item.path, item.defaultBranch]), [["sample/source", await realpath(repo.directory), "main"]]);
+  await assert.rejects(discoverRepositories(["relative/path"]), /absolute folders/);
+  await assert.rejects(discoverRepositories([]), /absolute folders/);
+  const before = await collectGitHistory(found[0], range);
+  assert.equal(before.fetchedAt, null);
+  await writeFile(join(repo.directory, ".git", "FETCH_HEAD"), "");
+  const after = await collectGitHistory(found[0], range);
+  assert.ok(Math.abs(Date.parse(after.fetchedAt!) - Date.now()) < 60_000);
+  assert.equal(await repo.git(["status", "--porcelain=v1"]), "");
 });
