@@ -14,7 +14,9 @@ Every tool named below belongs to the `bigboard` MCP server.
 ## Shared history sources
 
 `list_sources` returns local clone selection and its separate configuration
-revision. `configure_sources` changes sources shared by Activity/People boards:
+revision. `configure_sources` changes sources shared by Activity/People boards.
+Each call uses exactly one way of selecting: adjust (`add_paths`, `remove`),
+replace (`paths`), or import (`import_native`).
 
 - To find clones, call `discover_sources` with absolute `roots` such as the
   user's source folder. It is read-only and marks clones already configured.

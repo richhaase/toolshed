@@ -1,6 +1,6 @@
 ---
 name: explore
-description: Open BigBoard Activity and People, summarize what happened across repositories in a period, compare repository activity, and inspect the commits behind a selected interval or contributor.
+description: Open BigBoard Activity and People, summarize what happened in a period from the local Git history of BigBoard's configured clones, compare repository activity, and inspect the commits behind a selected interval or contributor.
 ---
 
 # BigBoard exploration
@@ -16,9 +16,13 @@ For "what happened this week", "who worked on what", a standup or a status
 question, call `summarize_activity` with `days` (1 to 180, default 7), an
 optional `repository`, and `compare`. One call returns totals, change from the
 previous period, repositories with recent commit subjects, contributors and
-which are new, most-changed areas, and highlights. Report its collection time,
-and call `refresh_sources` first when that is too old for the question. Open a
-board only when the user wants to see or explore the chart.
+which are new, most-changed areas, and highlights. Report its collection time.
+Treat the collection as too old when the user asks for current activity and it
+is older than the period's interval: an hour for one day, a day through 30
+days, a week beyond. Then call `refresh_sources` and summarize again. If
+`refresh_sources` reports that a refresh is already running, wait and call
+`summarize_activity` again until its collection time changes. Open a board only
+when the user wants to see or explore the chart.
 
 ## Open a board
 
@@ -49,7 +53,7 @@ mailmapped Git email within the board's repository and date filters.
 Report scanned revisions and unknown line counts where relevant. Treat counts
 with incomplete coverage as lower bounds. Use `query_areas` with the snapshot
 for the leading directories that changed most. If the selection's snapshot has
-changed, refresh the selection before attributing records. Follow `nextCursor`
+changed, reread the board and reselect before attributing records. Follow `nextCursor`
 with the same snapshot and filters to inspect more evidence.
 
 Panel context has `metric: lines` when the chart shows lines changed instead
