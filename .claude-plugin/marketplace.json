@@ -26,12 +26,6 @@
       "category": "Productivity"
     },
     {
-      "name": "bigboard",
-      "source": "./plugins/bigboard",
-      "description": "Explore repository activity and contributors with your agent.",
-      "category": "Developer Tools"
-    },
-    {
       "name": "docent",
       "source": "./plugins/docent",
       "description": "Explain software with a short narrated video: change walkthroughs, app and CLI tours, and deep dives into backends and data pipelines.",
