@@ -59,7 +59,8 @@ The skill instructions themselves are Markdown. Optional bundled helpers use
 Node.js (dependency-free JavaScript), Bash, and Git. Install all three to use
 the complete Memento workflow and the repository validation/privacy gates.
 Memento also expects standard Unix utilities; its health check uses `rg` when
-available and falls back to `grep`.
+available and falls back to `grep`. Docent has its own requirements, listed
+in its [plugin guide](plugins/docent/README.md).
 
 The host agent may use its own configured tools for workflow steps, including
 network access described by a skill. Apart from Docent, bundled helper scripts

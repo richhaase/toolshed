@@ -1,8 +1,8 @@
 # Security
 
 Toolshed distributes Agent Skills plugins to Claude Code and Codex. Skills
-ship as Markdown plus optional Bash and Node.js scripts that execute on the user's
-machine when the plugin is installed and a skill is invoked.
+ship as Markdown plus optional Bash, Node.js and Python scripts that execute on
+the user's machine when the plugin is installed and a skill is invoked.
 
 ## What runs on your machine
 
