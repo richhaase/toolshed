@@ -62,8 +62,11 @@ Memento also expects standard Unix utilities; its health check uses `rg` when
 available and falls back to `grep`.
 
 The host agent may use its own configured tools for workflow steps, including
-network access described by a skill. Bundled helper scripts do not install
-packages or make network requests on their own.
+network access described by a skill. Apart from Docent, bundled helper scripts
+do not install packages or make network requests on their own. Docent's setup
+script installs Node packages and a Chromium build, and its first narrated
+build downloads Python packages and the voice model, all into
+`~/.cache/docent`; see the [Docent guide](plugins/docent/README.md).
 
 ## Plugins
 
