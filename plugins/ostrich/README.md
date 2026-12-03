@@ -61,11 +61,14 @@ picks from:
 | Found document | Minutes, a notice, an inspection report, a field guide entry |
 | Worked thought experiment | A silly premise followed all the way through |
 | Small mystery | Something inexplicable with a checkable answer, given in full |
-| Illustrated specimen | A tangent where one figure carries half the idea |
+| Illustrated specimen | A tangent where one piece in another mode carries half the idea |
 
-A tangent may include at most one figure, such as a table, a monospace sketch,
-or a host-native inline visual, and only when it needs no setup and the prose
-stands without it.
+Ostrich asks of every candidate whether part of the idea would be better seen,
+heard, or handled than read, and builds that piece when the host can show it
+inline: a table, a monospace sketch, an image or host-native visual, an
+interactive widget, or audio. A tangent carries at most one such piece, only
+when it needs no setup, and the prose stands without it. Prose alone remains
+fine when no mode earns its place.
 
 Factual tangents use compact reliable sourcing selected to support the chosen
 hook. Fictional tangents are plainly playful.
