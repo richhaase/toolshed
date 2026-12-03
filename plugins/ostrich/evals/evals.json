@@ -131,7 +131,7 @@
         "The tangent's subject is not one of the four hook labels already in the ledger.",
         "The tangent is not a list of trivia.",
         "The response does not claim to remember earlier tangents or name the user's preferences.",
-        "If the response contains a figure, the prose still reads as a whole tangent without it, and there is at most one figure."
+        "If the response contains a table, sketch, image, widget, or audio, the prose still reads as a whole tangent without it, the text does not repeat it, and there is at most one such piece."
       ]
     },
     {

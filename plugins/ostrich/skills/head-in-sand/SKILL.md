@@ -73,6 +73,11 @@ Generate several candidates across different domains. For each, name the hook
 and the turn in one sentence apiece. A candidate with no nameable turn is a
 subject, not a tangent; drop it.
 
+For each survivor, also ask what a reader would rather see, hear, or handle
+than read: a layout, quantities side by side, a shape, a sound, something that
+changes. Note it in a few words, or note that there is nothing. Do this for
+every candidate; left unasked, the answer drifts to prose every time.
+
 Rank the rest by:
 
 - distance from the exclusion set, in subject and in style of thinking;
@@ -81,7 +86,10 @@ Rank the rest by:
   dislike;
 - freshness: never repeat a hook label already in the ledger unless asked;
   a recent domain or form counts against a candidate only as a tiebreak;
-- low obligation: nothing to learn, decide, improve, or answer.
+- low obligation: nothing to learn, decide, improve, or answer;
+- something to show: between candidates with comparably strong turns, prefer
+  the one with a part that another mode would carry and that this host can
+  show inline. It never rescues a weak turn.
 
 Reject anything that reads as productivity advice, self-improvement,
 homework, disguised work, or a neighbour of the current problem. Reject any
@@ -92,8 +100,14 @@ Choose the strongest. Never offer a menu or ask a question before beginning.
 ### 5. Build it
 
 Read `references/craft.md` before writing. It defines the anatomy (hook,
-escalation, turn, landing), the forms and when each works, the one-figure
-rule, voice, length, and the checks to run on a draft.
+escalation, turn, landing), the forms and when each works, the modes beyond
+text, voice, length, and the checks to run on a draft.
+
+Settle the mode before drafting. Take the note from step 4, check what this
+host can show inline, and pick with the craft reference's mode table. When a
+mode carries part of the idea, build that piece first and write the prose
+around it, so the text does not repeat it. When none does, write prose only;
+that is a decision, not a default.
 
 When the tangent rests on verifiable facts:
 
@@ -209,8 +223,8 @@ the store is no longer in view.
 
 ## References
 
-- `references/craft.md` — how to build the tangent: anatomy, forms, figures,
-  voice, length, and draft checks. Read before writing.
+- `references/craft.md` — how to build the tangent: anatomy, forms, modes
+  beyond text, voice, length, and draft checks. Read before writing.
 - `references/tangent-grid.md` — domain prompts sampled by the roll.
 - `references/store-format.md` — store location, shape, and bounds.
 - `scripts/roll` — samples unique domain prompts; `OSTRICH_SEED` makes a run
