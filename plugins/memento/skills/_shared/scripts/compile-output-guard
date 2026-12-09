@@ -8,11 +8,12 @@ Usage: compile-output-guard begin --root <memento-root>
        compile-output-guard cleanup --snapshot <snapshot-dir>
        compile-output-guard --self-test
 
-Protect AGENTS.md, wiki/, and eval-run telemetry during a compile. `begin`
+Protect wiki/ and eval-run telemetry during a compile. `begin`
 refuses dirty generated outputs or a pre-populated Git index, snapshots the
 current outputs, and prints the snapshot directory. Unrelated dirty paths and
 existing append-only eval telemetry are allowed. `restore` replaces generated
-outputs from that snapshot.
+outputs from that snapshot. AGENTS.md is not a compile output: it is never
+snapshotted or restored, and a dirty AGENTS.md does not block a compile.
 `cleanup` removes a successful run's snapshot.
 EOF
 }
@@ -29,7 +30,6 @@ canonical_dir() {
 begin_guard() {
   local root="$1" snapshot dirty
   root="$(canonical_dir "$root")" || die "Memento root does not exist: $root"
-  [[ ! -L "$root/AGENTS.md" ]] || die "AGENTS.md must not be a symlink"
   [[ ! -L "$root/wiki" ]] || die "wiki/ must not be a symlink"
   if [[ -d "$root/wiki" ]] && find "$root/wiki" -type l -print -quit | grep -q .; then
     die "wiki/ must not contain symlinks; generated output must stay inside the Memento root"
@@ -38,7 +38,7 @@ begin_guard() {
   if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git -C "$root" diff --cached --quiet \
       || die "Git index already has staged changes; commit or unstage them before compiling"
-    dirty="$(git -C "$root" status --porcelain -- AGENTS.md wiki/)"
+    dirty="$(git -C "$root" status --porcelain -- wiki/)"
     [[ -z "$dirty" ]] \
       || die "generated outputs are dirty; preserve or commit them before compiling:\n$dirty"
   fi
@@ -46,10 +46,6 @@ begin_guard() {
   snapshot="$(mktemp -d "${TMPDIR:-/tmp}/memento-compile.XXXXXX")"
   : > "$snapshot/compile-output-guard.snapshot"
   printf '%s\n' "$root" > "$snapshot/root"
-  if [[ -f "$root/AGENTS.md" ]]; then
-    : > "$snapshot/had-agents"
-    cp -p "$root/AGENTS.md" "$snapshot/AGENTS.md"
-  fi
   if [[ -d "$root/wiki" ]]; then
     : > "$snapshot/had-wiki"
     cp -pR "$root/wiki" "$snapshot/wiki"
@@ -90,7 +86,6 @@ restore_guard() {
     || die "invalid snapshot: $snapshot"
   IFS= read -r root < "$snapshot/root"
   root="$(canonical_dir "$root")" || die "snapshot root no longer exists: $root"
-  restore_one "$root" "$snapshot" AGENTS.md had-agents
   restore_one "$root" "$snapshot" wiki had-wiki
   if [[ -e "$snapshot/sources/eval/had-eval-runs" ]]; then
     mkdir -p "$root/sources/eval"
@@ -123,7 +118,7 @@ self_test() {
   printf 'mutated page\n' > "$root/wiki/page.md"
   printf 'new page\n' > "$root/wiki/new.md"
   "$script" restore --snapshot "$snapshot"
-  grep -qx 'original agents' "$root/AGENTS.md"
+  grep -qx 'mutated agents' "$root/AGENTS.md"
   grep -qx 'original page' "$root/wiki/page.md"
   [[ ! -e "$root/wiki/new.md" ]]
   "$script" cleanup --snapshot "$snapshot"
@@ -147,15 +142,21 @@ self_test() {
 
   if command -v git >/dev/null 2>&1; then
     git -C "$root" init -q
-    git -C "$root" add AGENTS.md
+    printf 'original page\n' > "$root/wiki/page.md"
+    git -C "$root" add AGENTS.md wiki
     git -C "$root" -c user.name=test -c user.email=test@example.invalid commit -qm init
-    printf 'dirty agents\n' > "$root/AGENTS.md"
+    printf 'dirty page\n' > "$root/wiki/page.md"
     set +e
     "$script" begin --root "$root" >/dev/null 2>&1
     rc=$?
     set -e
     [[ $rc -eq 73 ]] || { printf 'self-test: dirty-output exit was %s, expected 73\n' "$rc" >&2; return 1; }
 
+    git -C "$root" checkout -q -- wiki
+    printf 'dirty agents\n' > "$root/AGENTS.md"
+    snapshot="$("$script" begin --root "$root")" \
+      || { printf 'self-test: dirty AGENTS.md blocked begin\n' >&2; return 1; }
+    "$script" cleanup --snapshot "$snapshot"
     git -C "$root" checkout -q -- AGENTS.md
     mkdir -p "$root/sources/eval/runs"
     printf 'existing telemetry\n' > "$root/sources/eval/runs/today.jsonl"

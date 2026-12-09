@@ -33,7 +33,7 @@ are relative to `MEMENTO_ROOT`.
 
 Arguments are whatever follows the skill name in the user's request.
 
-- No arguments → broad survey across the hot set and `wiki/INDEX.md`.
+- No arguments → broad survey across `wiki/INDEX.md`.
 - `<topic>` → narrow to one entity. Match against `wiki/INDEX.md` page
   names; if multiple match, ask which one.
 
@@ -71,9 +71,8 @@ route to `private/` instead of `sources/` in Step 5.
 
 Read in parallel:
 
-- `AGENTS.md` (full file — for the hot set tables and registry)
-- `wiki/INDEX.md` (for the page list with `Last Updated` and pinned
-  status)
+- `wiki/INDEX.md` (the entry point: page list with Summary, `Last Updated`,
+  and pinned status)
 - If a `<topic>` argument was given: the matching `wiki/<type>/<slug>.md`
   page. If no `<topic>`, sample 5–10 wiki pages — pinned pages first,
   then most recently updated.
@@ -102,14 +101,14 @@ Look for high-value gaps in this order:
    ("here's a documented carry — pick a resolution") and the user
    will usually resolve them in normal work without an interview;
    prefer curiosity gaps when both are available.
-5. **Stale hot-set entries** — pages in the hot set whose `Last Updated`
-   in `wiki/INDEX.md` is well behind today's date. Ask whether the
+5. **Stale pages** — pinned or frequently referenced pages whose
+   `Last Updated` in `wiki/INDEX.md` is well behind today's date. Ask whether the
    stated facts still hold.
 6. **Implicit entities** — names or topics that appear repeatedly in
    sources but have no wiki page of their own.
 
-Score each candidate on **impact** (does the answer shape the hot set
-or unblock thinking?) and **scope** (can the user answer this without
+Score each candidate on **impact** (does the answer change a pinned or
+recently updated page, or unblock thinking?) and **scope** (can the user answer this without
 running off into an hour-long thread?). Scope is about topic narrowness
 — a question can be specific in topic and still open-ended in form.
 Don't conflate "focused" with "closed-ended"; the most valuable
@@ -156,7 +155,7 @@ Mechanical shape (binary decision, prepared resolution):
   candidates were filed (A/B/C). Which one, or is it still open?"
 - "[[<person>]] appears in five sessions but has no wiki page — seed
   one (role + relationship), or skip?"
-- "Hot set says [[<topic>]] was last updated N days ago. Still
+- "INDEX says [[<topic>]] was last updated N days ago. Still
   current, or has it changed?"
 
 Interrogative shape (curiosity gap, frames as options):
@@ -256,7 +255,7 @@ Tell the user:
 
 ```
 Captured to sources/sessions/<filename>. Run /compile to fold these
-answers into the wiki and refresh the AGENTS.md hot set.
+answers into the wiki.
 ```
 
 Do not invoke `/compile` directly. The user decides when to recompile.
@@ -272,7 +271,7 @@ Do not invoke `/compile` directly. The user decides when to recompile.
   fifteen vague ones — but "focused" means narrow topic, not
   closed-ended form. Open-form questions on specific topics produce
   the most texture.
-- **Prefer impact on the hot set.** Questions that update pinned pages
+- **Prefer impact on pages agents use.** Questions that update pinned pages
   or recently-updated pages have the highest ROI per answer.
 - **Faithful capture, not synthesis.** Quote the user. Let `/compile`
   do the synthesis pass.

@@ -144,12 +144,12 @@ instead.
 Write `CLAUDE.md` only as a thin harness entrypoint whose first content is the
 bare `@AGENTS.md` import. Do not merely tell a future agent to read the file;
 the import is what makes Claude Code load it deterministically. Do not duplicate the Memento operating model, Entity Types
-registry, or hot set into that file.
+registry, or lookup rules into that file.
 
 Use the starter scaffolds in `references/agents-md-template.md` for the
 canonical `AGENTS.md` and the thin `CLAUDE.md` pointer. Read that file and
-copy the starter blocks into the new repo, preserving placeholder markers
-(`<!-- HOT SET START/END -->`) for `/compile` to fill.
+copy the starter blocks into the new repo. `/compile` never writes `AGENTS.md`,
+so it has no generated region.
 
 ### .gitignore
 
@@ -250,12 +250,11 @@ for t in <type1> <type2> <type3>; do mkdir -p "$MEMENTO_ROOT/wiki/$t"; done
 
 Write `wiki/INDEX.md` from the seed in `references/entity-registry.md`, with a
 section for each configured entity type. The INDEX tracks freshness and pinned
-status — this is the data structure the L2 → L1 compiler reads to decide what
-goes in the `AGENTS.md` hot set.
+status — it is the entry point agents open to find the right wiki page.
 
-The `pinned` field in frontmatter is a list of page slugs that should always
-appear in the `AGENTS.md` hot set regardless of recency. Users can manually add
-entries here or say "pin X in my hot set" to override the recency-based default.
+The `pinned` field in frontmatter is a list of page slugs the user marks as
+important. `/compile` preserves it and never auto-pins; `/ama` reads pinned
+pages first. Users can manually add entries here or say "pin X".
 
 #### Create private subdirectories
 
@@ -283,7 +282,7 @@ Suggest they:
 - Use `/ama` when they want the agent to interview them and fill gaps
   in the wiki
 - Run `/compile` after adding source material to refresh the wiki and
-  the `AGENTS.md` hot set
+  `wiki/INDEX.md`
 - Run `/followups` periodically to walk the small open queue (expired
   items first)
 
@@ -330,8 +329,8 @@ they're done, exit.
 
 ### Update-branch guidelines
 
-- **Surgical, not destructive.** Existing wiki pages, sources, and
-  hot set tables stay intact. Updates touch only the registry, profile,
+- **Surgical, not destructive.** Existing wiki pages and sources stay
+  intact. Updates touch only the registry, profile,
   or nickname/label tables they target.
 - **Show before applying.** For modifications, show the current entity
   type definition and the proposed change side-by-side before
@@ -339,7 +338,11 @@ they're done, exit.
 - **Dropping an entity type is heavy.** Ask explicitly whether to also
   delete the corresponding `wiki/<type>/` directory or leave it as
   legacy data. Default to leaving it alone.
+- **Legacy hot set.** If `AGENTS.md` still has a `<!-- HOT SET START/END -->`
+  region from an older plugin version, `/compile` no longer refreshes it and it
+  will go stale. Offer to remove the region and update the Lookup Hierarchy to
+  the current template; change it only on the user's yes.
 - **Renaming an entity type** affects every wiki page, source
-  reference, and hot set entry of that type. Treat as heavy. Confirm
+  reference, and INDEX row of that type. Treat as heavy. Confirm
   the user actually wants to do this and recommend running
   `/compile full` after.

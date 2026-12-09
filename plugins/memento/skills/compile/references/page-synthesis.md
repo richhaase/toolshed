@@ -38,7 +38,7 @@ Each subagent receives only the entity name, entity-type definition, relevant
 source excerpts, and current page. It writes only its assigned page and returns
 a one-line summary of sections touched and any `<provider>_id` drift. It must
 use only the provided public source data, write no other page, and not run
-cross-linking, INDEX/hot-set generation, the eval gate, or the commit. The
+cross-linking, INDEX generation, the eval gate, or the commit. The
 orchestrator owns those steps.
 
 Use this brief:
@@ -120,8 +120,8 @@ For each entity:
 If a lifecycle-affected page has no active evidence, retain its frontmatter,
 title, configured section shells, and any source-supported historical or
 correction context. Set `sources` to an empty list and remove unsupported
-current-state prose. Do not delete the page. Step 7 treats this as a
-historical-only page for automatic hot-set selection.
+current-state prose. Do not delete the page; its INDEX Summary marks it
+historical.
 
 Use targeted `Edit` for one or two substantive sections, frontmatter tweaks,
 and every routine activity append. Prefer one `Write` when more than two

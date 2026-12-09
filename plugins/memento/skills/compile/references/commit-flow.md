@@ -26,18 +26,20 @@ what makes the scoped directory pathspecs below safe.
 
 1. Stage compile output:
    ```bash
-   git -C "$MEMENTO_ROOT" add wiki/ AGENTS.md sources/eval/runs/
+   git -C "$MEMENTO_ROOT" add wiki/ sources/eval/runs/
    ```
    `sources/eval/runs/` is the only `sources/` path compile stages; it records
    Step 7.5 verdicts and may contain append-only telemetry left by an earlier
-   interrupted run. Compile requires canonical `AGENTS.md`; migrate old
-   `CLAUDE.md`-only Mementos with `memento-config` before running it.
+   interrupted run. Compile never modifies `AGENTS.md`, so it is not staged.
+   Compile still reads the Entity Types registry from canonical `AGENTS.md`;
+   migrate old `CLAUDE.md`-only Mementos with `memento-config` before running
+   it.
 2. Verify the staged scope before committing:
    ```bash
    invalid=""
    while IFS= read -r path; do
      case "$path" in
-       AGENTS.md|wiki/*|sources/eval/runs/*) ;;
+       wiki/*|sources/eval/runs/*) ;;
        *) invalid+="${invalid:+, }$path" ;;
      esac
    done <<< "$(git -C "$MEMENTO_ROOT" diff --cached --name-only)"
@@ -58,8 +60,7 @@ what makes the scoped directory pathspecs below safe.
    - **Subject** (≤ 72 chars): `compile: update wiki — <brief synthesis>`
      where `<brief synthesis>` is the one-line theme of the run.
    - **Body** (multi-line): the synthesis that previously went in the inline
-     HTML comment — sources processed, pages updated, hot-set
-     promotions/demotions, any sources that couldn't be processed. Use a
+     HTML comment — sources processed, pages updated, any sources that couldn't be processed. Use a
      HEREDOC to preserve formatting:
      ```bash
      git -C "$MEMENTO_ROOT" commit -m "$(cat <<'EOF'
@@ -67,7 +68,6 @@ what makes the scoped directory pathspecs below safe.
 
      Sources processed (N): <one-line list or grouped summary>
      Pages updated (N): <one-line list>
-     Hot set: <promoted X, demoted Y, no change>
      Notes: <anything that couldn't be processed, or "none">
      EOF
      )"

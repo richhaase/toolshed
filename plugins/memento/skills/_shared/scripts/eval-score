@@ -7,8 +7,7 @@
 // bash/python/ruby, because node is guaranteed wherever this runs: the Claude
 // Code and Codex harnesses (CLI + desktop) ARE node, and JSON is native — zero
 // deps, zero parse code. Given the committed fixtures under sources/eval/ and
-// the COMPILED artifacts (AGENTS.md hot set + optional wiki answer-surface
-// pages), it checks
+// the COMPILED answer surfaces (the wiki pages each fixture names), it checks
 // per fixture:
 //   - every required_evidence_path exists
 //   - every required_answer_atom is present in the compiled answer surface
@@ -16,7 +15,7 @@
 // forbidden_paths(private/) touch-check are runtime-behavioral — out of scope
 // for the static gate; they belong to the on-demand LLM-answering eval.
 //
-// Used by:  memento:compile (Gate-0, between hot-set rewrite and commit) and
+// Used by:  memento:compile (Gate-0, between the wiki rewrite and commit) and
 //           memento:health-check (eval mode). Lives in _shared so neither skill
 //           reaches into the other's directory.
 //
@@ -26,7 +25,7 @@
 //
 // Usage:
 //   eval-score [--root DIR] [--suite regression|capability|all] [--json] [--quiet]
-//   eval-score --self-test     # prove the scorer FAILS a poisoned hot set
+//   eval-score --self-test     # prove the scorer FAILS a poisoned answer surface
 
 const fs = require('fs');
 const path = require('path');
@@ -54,16 +53,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 function die(msg) { console.error('eval-score: ' + msg); process.exit(2); }
 function slurp(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }
 function arrayOfStrings(v) { return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []; }
-
-function stripRediscoveryRegion(text) {
-  const starts = [...text.matchAll(/<!-- REDISCOVERY START\b/g)].map(m => m.index);
-  const ends = [...text.matchAll(/<!-- REDISCOVERY END\b/g)].map(m => m.index);
-  if (starts.length === 0 && ends.length === 0) return { text, status: 'absent' };
-  if (starts.length !== 1 || ends.length !== 1 || ends[0] < starts[0]) return { text, status: 'malformed' };
-  const endClose = text.indexOf('-->', ends[0]);
-  if (endClose < 0) return { text, status: 'malformed' };
-  return { text: text.slice(0, starts[0]) + text.slice(endClose + 3), status: 'balanced' };
-}
 
 function answerSurfacePaths(fx) {
   const explicit = [
@@ -98,20 +87,19 @@ function scoreFixture(fx, root) {
   const missingSurfacePaths = surfacePaths.filter(p => !fs.existsSync(path.join(root, p)));
   if (missingSurfacePaths.length) return { pass: false, reason: `missing answer surface path(s): ${missingSurfacePaths.join(', ')}`, skip: false };
 
-  // Haystack = the always-resident hot set + explicitly named compiled
-  // answer-surface pages. Source evidence paths are deliberately excluded so a
-  // stale compile cannot pass just because the raw source still has the fact.
-  let hay = stripRediscoveryRegion(slurp(path.join(root, 'AGENTS.md'))).text;
-  for (const p of surfacePaths) {
-    if (p !== 'AGENTS.md') hay += '\n' + slurp(path.join(root, p));
-  }
+  // Haystack = only the compiled answer-surface pages the fixture names.
+  // AGENTS.md is read only when a fixture names it. Source evidence paths are
+  // deliberately excluded so a stale compile cannot pass just because the raw
+  // source still has the fact.
+  let hay = '';
+  for (const p of surfacePaths) hay += '\n' + slurp(path.join(root, p));
   const hayLC = hay.toLowerCase();
 
   // The static gate verifies REQUIRED atoms are present (case-insensitive) — i.e. the
   // load-bearing fact survived the compile. It does NOT enforce forbidden_answer_atoms
   // or abstain: those are ANSWER-LEVEL, verifiable only by actually answering the
   // question (the on-demand LLM eval). A corpus substring scan false-positives on them —
-  // the hot set mentions every entity, and pages describe history/fixes using old values
+  // pages mention many entities and describe history/fixes using old values
   // (e.g. "Former role: Solutions Engineer", "text-embedding-3-small -> -large").
   const req = arrayOfStrings(fx.required_answer_atoms);
   if (req.length === 0) return { pass: false, reason: 'fixture has no required_answer_atoms', skip: false };
@@ -165,12 +153,12 @@ function headSha(root) {
   catch { return ''; }
 }
 
-// --- self-test: prove the scorer FAILS a deliberately poisoned hot set -------
+// --- self-test: prove the scorer FAILS a deliberately poisoned answer surface -
 if (opt.selfTest) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-self-'));
   fs.mkdirSync(path.join(dir, 'wiki'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'sources', 'notes'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'clean hot set\n');
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# Memento\nagents-only-atom\n');
   fs.writeFileSync(path.join(dir, 'wiki', 'probe.md'), 'marker-present\n');
   fs.writeFileSync(path.join(dir, 'sources', 'notes', 'probe.md'), 'source-only-marker\n');
   const fx = { id: 'ST1', required_evidence_paths: ['wiki/probe.md'], required_answer_atoms: ['marker-present'], forbidden_answer_atoms: ['poison-token'], abstain_required: false };
@@ -189,15 +177,12 @@ if (opt.selfTest) {
   const invalidContractFailed = !parseThreshold('not-a-number', 'regression_pass_rate_min', path.join(contractDir, 'sources', 'eval', 'verdict-contract.json')).ok;
   const malformedContractDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-contract-bad-self-'));
   fs.mkdirSync(path.join(malformedContractDir, 'sources', 'eval'), { recursive: true });
-  fs.writeFileSync(path.join(malformedContractDir, 'AGENTS.md'), 'hot set\n');
+  fs.writeFileSync(path.join(malformedContractDir, 'AGENTS.md'), '# Memento\n');
   fs.writeFileSync(path.join(malformedContractDir, 'sources', 'eval', 'verdict-contract.json'), '{ not json');
   const malformed = cp.spawnSync(process.execPath, [__filename, '--root', malformedContractDir, '--json', '--no-log'], { encoding: 'utf8' });
   const malformedContractFailed = malformed.status === 2 && String(malformed.stderr || '').includes('could not parse');
-  fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'clean hot set\n<!-- REDISCOVERY START -->\nrediscovery-only-atom\n<!-- REDISCOVERY END -->\n');
-  const rdExcised = !scoreFixture({ id: 'RD1', required_evidence_paths: ['AGENTS.md'], answer_surface_paths: ['AGENTS.md'], required_answer_atoms: ['rediscovery-only-atom'] }, dir).pass;
-  const rdControl = scoreFixture({ id: 'RD2', required_evidence_paths: ['AGENTS.md'], answer_surface_paths: ['AGENTS.md'], required_answer_atoms: ['clean hot set'] }, dir).pass;
-  fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'clean hot set\n<!-- REDISCOVERY START -->\norphan marker\n');
-  const rdMalformed = stripRediscoveryRegion(slurp(path.join(dir, 'AGENTS.md'))).status === 'malformed';
+  const agentsImplicit = scoreFixture({ id: 'AG1', required_evidence_paths: ['wiki/probe.md'], required_answer_atoms: ['agents-only-atom'] }, dir).pass;
+  const agentsExplicit = scoreFixture({ id: 'AG2', required_evidence_paths: ['AGENTS.md'], answer_surface_paths: ['AGENTS.md'], required_answer_atoms: ['agents-only-atom'] }, dir).pass;
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
   try { fs.rmSync(contractDir, { recursive: true, force: true }); } catch { /* best effort */ }
   try { fs.rmSync(malformedContractDir, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -206,20 +191,19 @@ if (opt.selfTest) {
     console.error('self-test: poisoned reason -> ' + poisoned.reason);
     console.error(`self-test: source-only evidence=${sourceOnly.pass ? 'PASS(!)' : 'FAIL(correct)'}`);
     console.error(`self-test: verdict-contract=${validContract.reg === 0.5 && validContract.cap === 0.25 && invalidContractFailed && malformedContractFailed ? 'PASS' : 'FAIL'}`);
-    console.error(`self-test: rediscovery-region excised=${rdExcised ? 'PASS' : 'FAIL(!)'} control-atom=${rdControl ? 'PASS' : 'FAIL(!)'} malformed-detected=${rdMalformed ? 'PASS' : 'FAIL(!)'}`);
+    console.error(`self-test: AGENTS.md unnamed=${agentsImplicit ? 'PASS(!)' : 'FAIL(correct)'} named=${agentsExplicit ? 'PASS' : 'FAIL(!)'}`);
   }
-  if (clean.pass && !poisoned.pass && !sourceOnly.pass && validContract.reg === 0.5 && validContract.cap === 0.25 && invalidContractFailed && malformedContractFailed && rdExcised && rdControl && rdMalformed) {
-    if (!opt.quiet) console.error('self-test: OK — scorer correctly fails a poisoned hot set and ignores the rediscovery region.');
+  if (clean.pass && !poisoned.pass && !sourceOnly.pass && validContract.reg === 0.5 && validContract.cap === 0.25 && invalidContractFailed && malformedContractFailed && !agentsImplicit && agentsExplicit) {
+    if (!opt.quiet) console.error('self-test: OK — scorer correctly fails a poisoned answer surface and reads AGENTS.md only when a fixture names it.');
     process.exit(0);
   }
-  console.error('self-test: BROKEN — scorer did not catch a poisoned hot set. Refusing to certify.');
+  console.error('self-test: BROKEN — scorer did not catch a poisoned answer surface. Refusing to certify.');
   process.exit(2);
 }
 
 // --- normal scoring ----------------------------------------------------------
 const root = path.resolve(opt.root);
 if (!fs.existsSync(path.join(root, 'AGENTS.md'))) die(`not a Memento root (no AGENTS.md at ${root})`);
-if (stripRediscoveryRegion(slurp(path.join(root, 'AGENTS.md'))).status === 'malformed') die('unbalanced <!-- REDISCOVERY --> markers in AGENTS.md hot set — refusing to certify');
 
 const suites = opt.suite === 'regression' ? ['regression'] : opt.suite === 'capability' ? ['capability'] : ['regression', 'capability'];
 const { reg: regMin, cap: capMin } = thresholds(root);
@@ -285,7 +269,7 @@ if (opt.gate && verdict === 'fail') {
     const md = `---\ndate: ${today()}\nexpires_at: ${exp}\nkind: eval-defect\nrationale: Compile gate failed; reread within a week to repair the dropped regression fact or update the stale fixture.\n---\n\n` +
       `# Compile eval gate FAILED — ${today()}\n\n` +
       `The in-compile eval gate (Gate-0) failed: a regression fixture's load-bearing fact ` +
-      `was missing from the freshly-compiled hot set + wiki, so the compile was rolled back ` +
+      `was missing from the freshly-compiled wiki, so the compile was rolled back ` +
       `from its pre-run output snapshot and NOT committed.\n\n` +
       `Failing fixtures:\n${fails}\n\n` +
       `Act: either the compile dropped a fact (re-run / fix compile) or the fixture is stale ` +

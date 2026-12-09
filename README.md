@@ -74,9 +74,10 @@ build downloads Python packages and the voice model, all into
 ### <img src="plugins/memento/assets/icon.png" width="48" height="48" align="middle" alt=""> [Memento](plugins/memento/) — Personal Memory Base
 
 Multi-layer cache memory base with automated compilation. Treats knowledge
-like a CPU cache hierarchy: L1 (`AGENTS.md` hot set) -> L2 (wiki, loaded on
-demand) -> L3 (sources, cold storage). Claude Code uses a thin `CLAUDE.md`
-entrypoint that imports `AGENTS.md`. Includes setup, compilation, read-only
+like a cache hierarchy: L2 (wiki, opened on demand from `wiki/INDEX.md`) ->
+L3 (sources, cold storage). `AGENTS.md` carries rules and the entity registry,
+never compiled status. Claude Code uses a thin `CLAUDE.md` entrypoint that
+imports `AGENTS.md`. Includes setup, compilation, read-only
 health checks, session capture, active interview, and follow-up queue review.
 
 Memento can be installed globally while the actual wiki lives in one configured
