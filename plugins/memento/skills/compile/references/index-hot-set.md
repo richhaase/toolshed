@@ -120,7 +120,7 @@ a thin harness entrypoint and never receives a duplicate.
    only the per-type cap. When trimming toward the total, drop rows only from
    the bottom of a type's `selected` list.
 4. Render name, one-line summary, and wiki link using `templates.md`; replace
-   only content between markers.
+   only content between markers. Write each Summary to the rules below.
 5. If the Step 5.6 graph succeeded, compute rediscovery:
 
    ```bash
@@ -138,6 +138,35 @@ a thin harness entrypoint and never receives a duplicate.
    unbalanced, omit the entire block.
 7. Prepend selected slugs to INDEX `rediscovery_recent` with one targeted Edit;
    keep a FIFO depth of four.
+
+### Summary rules
+
+Both harnesses load the hot set into every session, and agents read it as
+current fact. A Summary that records tracker state goes stale within hours, and
+agents then repeat it and raise those items in unrelated answers. So a Summary
+carries only content that stays true until a later decision changes it:
+
+- What the entity is.
+- Its current role, goal, or owner.
+- Recent decisions, each with its date: "Decided X on Dec 4".
+
+Never write any of these into a Summary, with or without an `as of` date:
+
+- PR, review, approval, merge, or CI state ("#41 approved by Dana", "changes
+  requested", "awaiting review", "checks failing").
+- Ticket or issue status ("in progress", "blocked", "moved to QA").
+- Open-ask or waiting-on status ("Lee's reply outstanding as of the sync",
+  "check GitHub").
+
+If the INDEX summary for a page carries such state, drop that clause from the
+hot-set row rather than copying it. A dated, finished event may stay when it
+records a decision ("Shipped the v2 importer on Nov 18"); a PR or ticket number
+may appear only as a stable name, never with its state.
+
+| Avoid | Write instead |
+|-------|---------------|
+| Orbit export rewrite; #212 and #214 approved by Dana, changes requested on #215, Sam's reviews outstanding as of the sync; check GitHub. | Orbit export rewrite, owned by Dana; replaces the nightly CSV job. Decided to stream exports instead of batching on Dec 4. |
+| Lantern onboarding epic, in progress; LAN-88 blocked on design. | Lantern onboarding epic; goal is self-serve setup for new teams. Decided to drop SSO from v1 on Nov 30. |
 
 If HOT SET markers are missing, append a balanced pair to AGENTS.md, then render
 inside it. Never modify text outside those markers. Regenerate the hot set and

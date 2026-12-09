@@ -111,7 +111,7 @@ is the machine-readable source of truth.
 ### <Entity Type>
 | Name | Summary | Details |
 |------|---------|---------|
-| Entity Name | One-line context | wiki/<type>/entity-slug.md |
+| Entity Name | What it is; role, goal, or owner; latest decision with its date | wiki/<type>/entity-slug.md |
 
 <!-- REDISCOVERY START — additive, /compile; cold + still-linked; NOT counted in caps -->
 ### Rediscovery
