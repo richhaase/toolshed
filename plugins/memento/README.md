@@ -51,7 +51,9 @@ differently. *Events* — dated, immutable facts ("merged on D", "transitioned t
 done on D") — graduate to durable record like any captured source. *State* —
 mutable current status ("open", "in progress") — is a freshness-stamped cache,
 never promoted as a standing present-tense fact: `compile` stamps it `as of
-<date>`, and a lookup for live state refreshes from the source system, not from
+<date>` in wiki pages and keeps it out of the `AGENTS.md` hot set entirely,
+whose Summary cells hold only durable content (what an entity is, its owner or
+goal, and dated decisions). A lookup for live state refreshes from the source system, not from
 the cache. The relationship to an issue tracker or code host is **caching, not
 syncing**: the Memento references and snapshots their state, it never becomes a
 second place that state is tracked.

@@ -65,8 +65,9 @@ Hard rules — environment-specific facts the agent will get wrong without these
   system of record) is not authority for current state; its `source_of_truth`
   system is. Compile its *events* (dated, immutable — "merged on D", "moved to
   done on D") as durable record like any captured source. Compile its *state*
-  (mutable status — "open", "in progress") only with an explicit `as of <as_of>`
-  qualifier, and never as a bare present-tense fact in `wiki/` or the L1 hot set.
+  (mutable status — "open", "in progress") in `wiki/` only with an explicit
+  `as of <as_of>` qualifier, never as a bare present-tense fact, and never in
+  the L1 hot set at all, qualified or not.
   Current state is resolved by refreshing the source, not by reading the cache —
   so wiki/hot-set entries derived from projected sources point to the live system
   for status rather than asserting it.
@@ -309,6 +310,14 @@ closed, or otherwise not current enters only by pin, never by recency or
 rediscovery. Rediscovery adds at most two graph picks without
 consuming those caps. Keep its nested markers balanced or omit the block, and
 advance the four-entry rotation cursor as the reference specifies.
+
+Every agent session loads the hot set as standing context, so each Summary cell
+holds only durable content: what the entity is, its current role, goal, or
+owner, and recent decisions with their date ("Decided X on Dec 4"). Never put
+live tracker state in a Summary: no PR, review, approval, merge, or CI state,
+no ticket status, and no open-ask or "as of the sync" status, even with a date
+qualifier. That state lives in GitHub, Jira, and similar systems; agents look
+it up live. The reference's Summary rules give examples.
 
 ## Step 7.5: Eval gate (Gate-0) + rollback — the keystone interlock
 
