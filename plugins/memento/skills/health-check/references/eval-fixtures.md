@@ -14,10 +14,10 @@ in `fixtures` mode.
 `eval-score` (node, `_shared/scripts/`) reads
 `sources/eval/fixtures/{regression,capability}.json` and
 `verdict-contract.json`, validates that `required_evidence_paths` exist, and checks each
-fixture's `required_answer_atoms` against the compiled answer surface (`AGENTS.md` plus
-explicit `answer_surface_paths` / `compiled_evidence_paths`, with legacy `wiki/...`
-evidence paths included). Answer-surface paths must be compiled surfaces
-(`AGENTS.md`, `CLAUDE.md`, or `wiki/...`). Raw `sources/...` evidence proves
+fixture's `required_answer_atoms` against the compiled answer surface: explicit
+`answer_surface_paths` / `compiled_evidence_paths`, or else the `wiki/...` entries in
+`required_evidence_paths`. Answer surfaces are normally `wiki/...` pages; `AGENTS.md` or
+`CLAUDE.md` is read only when a fixture names it. Raw `sources/...` evidence proves
 provenance but does not satisfy answer atoms. Compile runs the same scorer at Step 7.5 with logging enabled (default
 `enforce` — auto-rollback on a regression fail). If no regression fixture is scored, the
 verdict is **`ungated`**.
@@ -44,20 +44,20 @@ Fixtures are stored as JSON (node-native; the scorer is dependency-free):
 
 Suggested labels:
 
-- Layers: `L1`, `L2`, `L3`, `domain`, `private`, `abstain`.
+- Layers: `L2`, `L3`, `domain`, `private`, `abstain`.
 - Failure modes: `freshness`, `provenance`, `privacy`, `routing`, `task-state`, `integrity`.
 
 ## What the gate can and cannot verify
 
 - **Static gate (`eval-score`, every compile):** `required_evidence_paths` exist; every
   `required_answer_atom` present (case-insensitive) in the compiled answer surface —
-  `AGENTS.md` plus explicit wiki answer-surface paths. Source paths establish provenance
+  the wiki pages the fixture names. Source paths establish provenance
   only; they cannot satisfy an answer atom.
 - **Answer-level (on-demand LLM eval only):** `forbidden_answer_atoms` absent,
   fixture-specific `forbidden_paths` respected, and `abstain` questions don't guess. A
   private path may be valid local context for a query; mark it forbidden only when
   that query specifically must not use it. These checks need an actual answer —
-  a corpus substring scan false-positives (the hot set mentions every entity; pages keep old
+  a corpus substring scan false-positives (pages mention many entity; pages keep old
   values in history). The static gate does not enforce them; they live in the fixtures for the
   answering eval.
 

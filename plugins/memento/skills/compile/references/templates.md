@@ -1,13 +1,12 @@
 # Compile templates
 
-Page, INDEX, and hot-set templates referenced by `SKILL.md`. Examples below
+Page and INDEX templates referenced by `SKILL.md`. Examples below
 use synthetic placeholders.
 
 ## Contents
 
 - [Wiki page template](#wiki-page-template)
 - [INDEX.md template](#indexmd-template)
-- [Hot set format](#hot-set-format)
 
 ## Wiki page template
 
@@ -83,8 +82,6 @@ last_compile_commit: <40-char sha of HEAD captured at compile-start; omit on non
 pages: <count>
 pinned:
   - <slug>
-rediscovery_recent:
-  - <slug>
 ---
 
 # Wiki Index
@@ -99,31 +96,5 @@ rediscovery_recent:
 ```
 
 The `Pinned` column shows `*` for pinned pages. The `pinned` frontmatter list
-is the machine-readable source of truth.
-
-## Hot set format
-
-```markdown
-<!-- HOT SET START — maintained by /compile, do not edit manually -->
-
-## Quick Reference
-
-### <Entity Type>
-| Name | Summary | Details |
-|------|---------|---------|
-| Entity Name | What it is; role, goal, or owner; latest decision with its date | wiki/<type>/entity-slug.md |
-
-<!-- REDISCOVERY START — additive, /compile; cold + still-linked; NOT counted in caps -->
-### Rediscovery
-| Name | Why surfaced | Details |
-|------|--------------|---------|
-| Cold Entity | dormant ~135d; 4 current links | wiki/<type>/cold-slug.md |
-<!-- REDISCOVERY END -->
-
-<!-- HOT SET END -->
-```
-
-The `### Rediscovery` sub-block is optional and additive: `/compile` renders it from
-`build-graph --rediscover` only when there are picks, always nested inside the HOT SET
-markers, and never counts its rows against the per-type or total hot-set caps. Omitted
-entirely (no markers) when there are no picks or `build-graph` failed.
+is the machine-readable source of truth. Write each Summary to the Summary
+rules in `index.md`.

@@ -137,7 +137,7 @@ the explicit validation and privacy commands required by the workflow above.
 
 - **memento** — Memory-base workflows (memento-config, compile, health-check,
   save, ama, followups). Six-skill core: idempotent setup/config,
-  sources -> wiki -> AGENTS.md hot set compilation, read-only
+  sources -> wiki compilation with an on-demand INDEX, read-only
   cache/provenance/privacy diagnostics, passive session capture, active
   LLM-driven interview, and queue review.
 - **actuary** — Audit and evaluate Agent Skills against agentskills.io spec

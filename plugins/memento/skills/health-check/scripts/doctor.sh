@@ -241,18 +241,28 @@ check_wiki_frontmatter() {
   done < <(find wiki -type f -name '*.md' ! -name 'INDEX.md' | sort)
 }
 
-check_hot_set_paths() {
+check_agents_wiki_paths() {
   have_file AGENTS.md || return 0
 
   local out rc=0
   out="$(scan_oloc 'wiki/[A-Za-z0-9._/-]+\.md' AGENTS.md)" || rc=$?
-  scan_guard "$rc" "check_hot_set_paths"
+  scan_guard "$rc" "check_agents_wiki_paths"
   while IFS=: read -r file line path; do
     [ -n "${path:-}" ] || continue
     if [ ! -f "$path" ]; then
-      emit P1 "Broken hot-set wiki path" "$file:$line" "Referenced wiki page does not exist: $path"
+      emit P1 "Broken AGENTS.md wiki path" "$file:$line" "Referenced wiki page does not exist: $path"
     fi
   done < <(printf '%s\n' "$out")
+}
+
+check_legacy_hot_set() {
+  have_file AGENTS.md || return 0
+
+  local line rc=0
+  line="$(grep -nE '<!-- (HOT SET|REDISCOVERY) (START|END)' AGENTS.md | head -1 | cut -d: -f1)" || rc=$?
+  scan_guard "$rc" "check_legacy_hot_set"
+  [ -n "$line" ] || return 0
+  emit P2 "Legacy hot set in AGENTS.md" "AGENTS.md:$line" "Compile no longer maintains an AGENTS.md hot set, so this block goes stale. Remove the HOT SET/REDISCOVERY region; use wiki/INDEX.md as the entry point."
 }
 
 check_wikilink_targets() {
@@ -432,7 +442,8 @@ main() {
   check_public_paths
   check_source_frontmatter
   check_wiki_frontmatter
-  check_hot_set_paths
+  check_agents_wiki_paths
+  check_legacy_hot_set
   check_wikilink_targets
   check_public_private_refs
   check_sensitive_route_mentions

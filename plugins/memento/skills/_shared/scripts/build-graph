@@ -17,17 +17,12 @@ const opt = {
   neighbors: null,
   seed: null,
   coupled: null,
-  rediscover: false,
-  exclude: [],
   coldDays: 60,
-  k: 2,
-  hotSet: false,
-  perType: 5,
   selfTest: false,
 };
 
 function usage() {
-  process.stderr.write('usage: build-graph [--root DIR] [--json] [--backlinks SLUG] [--neighbors SLUG] [--seed SLUG] [--coupled SLUG] [--rediscover [--exclude a,b,c] [--cold-days N] [--k N]] [--hot-set [--per-type N]] [--self-test]\n');
+  process.stderr.write('usage: build-graph [--root DIR] [--json] [--backlinks SLUG] [--neighbors SLUG] [--seed SLUG] [--coupled SLUG] [--cold-days N] [--self-test]\n');
 }
 
 for (let i = 0; i < argv.length; i++) {
@@ -38,20 +33,13 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--neighbors') opt.neighbors = argv[++i];
   else if (a === '--seed') opt.seed = argv[++i];
   else if (a === '--coupled') opt.coupled = argv[++i];
-  else if (a === '--rediscover') opt.rediscover = true;
-  else if (a === '--exclude') opt.exclude = String(argv[++i] || '').split(',').map(s => s.trim()).filter(Boolean);
   else if (a === '--cold-days') opt.coldDays = parseInt(argv[++i], 10);
-  else if (a === '--k') opt.k = parseInt(argv[++i], 10);
-  else if (a === '--hot-set') opt.hotSet = true;
-  else if (a === '--per-type') opt.perType = parseInt(argv[++i], 10);
   else if (a === '--self-test') opt.selfTest = true;
   else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
   else { process.stderr.write('build-graph: unknown argument ' + a + '\n'); process.exit(64); }
 }
 
 if (!Number.isFinite(opt.coldDays) || opt.coldDays < 0) { process.stderr.write('build-graph: --cold-days must be a non-negative number\n'); process.exit(64); }
-if (!Number.isFinite(opt.k) || opt.k < 0) { process.stderr.write('build-graph: --k must be a non-negative number\n'); process.exit(64); }
-if (!Number.isFinite(opt.perType) || opt.perType < 0) { process.stderr.write('build-graph: --per-type must be a non-negative number\n'); process.exit(64); }
 
 function die(msg) { process.stderr.write('build-graph: ' + msg + '\n'); process.exit(2); }
 function slurp(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }
@@ -296,126 +284,6 @@ function pageRecords(graph, root, today) {
   return recs;
 }
 
-function rediscover(graph, root, today, exclude, coldDays, k) {
-  const excludeSet = new Set(exclude);
-  const excluded = { in_exclude_set: 0, not_current: 0, no_qualifying_source: 0, not_cold: 0, orphan: 0 };
-  const candidates = [];
-  for (const [slug, p] of graph.pages) {
-    if (excludeSet.has(slug)) { excluded.in_exclude_set++; continue; }
-    if (p.notCurrent) { excluded.not_current++; continue; }
-    const st = staleness(root, p, today);
-    if (st.datedQualifying === 0 || st.days == null) { excluded.no_qualifying_source++; continue; }
-    if (st.days <= coldDays) { excluded.not_cold++; continue; }
-    const indeg = graph.inbound.get(slug).size;
-    if (indeg < 1) { excluded.orphan++; continue; }
-    candidates.push({ slug, type: p.type, staleness_days: st.days, in_degree: indeg, last_source_date: st.last });
-  }
-  candidates.sort((a, b) => (b.staleness_days - a.staleness_days) || a.slug.localeCompare(b.slug));
-  const picks = [];
-  const typesUsed = new Set();
-  for (const c of candidates) {
-    if (picks.length >= k) break;
-    const typeKey = c.type || '';
-    if (typesUsed.has(typeKey)) continue;
-    typesUsed.add(typeKey);
-    picks.push(c);
-  }
-  return { picks, excluded, candidate_count: candidates.length };
-}
-
-function sourceTime(root, rel) {
-  const full = path.join(root, rel);
-  if (!fs.existsSync(full)) return null;
-  const fm = parseFrontmatter(splitFrontmatter(slurp(full)).frontmatter);
-  if (fm.status === 'superseded' || fm.status === 'archived') return null;
-  const fn = path.basename(rel).match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2})(\d{2})(\d{2})?(?!\d))?/);
-  const day = fm.date || (fn ? fn[1] : null);
-  if (!day) return { time: null };
-  const clock = fn && fn[2] && fn[1] === day ? fn[2] + fn[3] + (fn[4] || '00') : '000000';
-  return { time: day + 'T' + clock };
-}
-
-function parseIndex(root) {
-  const text = slurp(path.join(root, 'wiki', 'INDEX.md'));
-  if (!text) return null;
-  const parsed = splitFrontmatter(text);
-  const cleanSlug = raw => slugOf(String(raw).trim().replace(/^["']|["']$/g, '').replace(/^\[\[/, '').replace(/\]\]$/, '').replace(/\|.*$/, ''));
-  const pinned = [];
-  let inPinned = false;
-  for (const line of parsed.frontmatter || []) {
-    const inline = line.match(/^pinned:\s*\[(.*)\]\s*$/);
-    if (inline) { for (const raw of inline[1].split(',')) { const slug = cleanSlug(raw); if (slug) pinned.push(slug); } inPinned = false; continue; }
-    if (/^pinned:\s*$/.test(line)) { inPinned = true; continue; }
-    const item = inPinned ? line.match(/^\s*-\s+(.+?)\s*$/) : null;
-    if (item) { const slug = cleanSlug(item[1]); if (slug) pinned.push(slug); }
-    else inPinned = false;
-  }
-  const sections = [];
-  let cur = null;
-  let col = -1;
-  for (const raw of parsed.body) {
-    const h = raw.match(/^##\s+(.+?)\s*$/);
-    if (h) { cur = { type: h[1].replace(/\s*\(\d+\)$/, ''), rows: [] }; sections.push(cur); col = -1; continue; }
-    const line = raw.trim();
-    if (!cur || !line.startsWith('|')) continue;
-    const cells = line.replace(/\\\|/g, ' ').replace(/\[\[([^\]|]+)\|[^\]]*\]\]/g, '[[$1]]').replace(/^\||\|$/g, '').split('|').map(c => c.trim());
-    const header = cells.findIndex(c => /^last updated$/i.test(c));
-    if (header >= 0) { col = header; continue; }
-    const link = cells[0].match(/^\[\[([^\]]+)\]\]/);
-    if (!link || col < 0) continue;
-    const date = (cells[col] || '').match(/^\d{4}-\d{2}-\d{2}$/);
-    cur.rows.push({ slug: slugOf(link[1]), updated: date ? date[0] : null });
-  }
-  return { pinned, sections };
-}
-
-function newestFirst(a, b) {
-  if (a === b) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  return a < b ? 1 : -1;
-}
-
-function hotSet(graph, root, perType) {
-  const index = parseIndex(root);
-  if (!index) die('no readable wiki/INDEX.md at ' + root);
-  const pinnedSet = new Set(index.pinned);
-  const seen = new Set();
-  const sections = [];
-  for (const sec of index.sections) {
-    if (sec.rows.length === 0) continue;
-    const pinned = [];
-    const ranked = [];
-    const excluded = { not_current: 0, no_active_source: 0, not_a_page: 0 };
-    for (const row of sec.rows) {
-      const p = graph.pages.get(row.slug);
-      if (!p) { excluded.not_a_page++; continue; }
-      if (seen.has(row.slug)) continue;
-      seen.add(row.slug);
-      const times = p.sources.map(rel => sourceTime(root, rel)).filter(Boolean);
-      if (pinnedSet.has(row.slug)) { pinned.push({ slug: row.slug, not_current: p.notCurrent, historical_only: times.length === 0 }); continue; }
-      if (p.notCurrent) { excluded.not_current++; continue; }
-      if (times.length === 0) { excluded.no_active_source++; continue; }
-      let last = null;
-      for (const t of times) if (t.time && (!last || t.time > last)) last = t.time;
-      ranked.push({ slug: row.slug, last_updated: row.updated, last_source_time: last, in_degree: graph.inbound.get(row.slug).size });
-    }
-    ranked.sort((a, b) =>
-      newestFirst(a.last_updated, b.last_updated) ||
-      newestFirst(a.last_source_time, b.last_source_time) ||
-      (b.in_degree - a.in_degree) ||
-      (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
-    sections.push({
-      type: sec.type,
-      pinned,
-      selected: ranked.slice(0, Math.max(0, perType - pinned.length)).map(r => r.slug),
-      ranked,
-      excluded,
-    });
-  }
-  return { sections, missing_from_index: [...graph.pages.keys()].filter(s => !seen.has(s)).sort() };
-}
-
 function emit(obj) { process.stdout.write(JSON.stringify(obj, null, 2) + '\n'); }
 
 function runModes(root) {
@@ -462,14 +330,6 @@ function runModes(root) {
     coupled.sort((a, b) => (b.staleness_days - a.staleness_days) || a.slug.localeCompare(b.slug));
     return emit({ slug, coupled });
   }
-  if (opt.hotSet) {
-    const h = hotSet(graph, root, opt.perType);
-    return emit({ root, per_type: opt.perType, sections: h.sections, missing_from_index: h.missing_from_index });
-  }
-  if (opt.rediscover) {
-    const r = rediscover(graph, root, today, opt.exclude, opt.coldDays, opt.k);
-    return emit({ root, today, cold_days: opt.coldDays, k: opt.k, picks: r.picks, candidate_count: r.candidate_count, excluded: r.excluded });
-  }
 
   return emit({
     root,
@@ -479,61 +339,6 @@ function runModes(root) {
     unresolved_targets: graph.unresolved,
     edges_total: [...graph.outbound.values()].reduce((n, s) => n + s.size, 0),
   });
-}
-
-function hotSetSelfChecks() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-graph-hot-'));
-  const mk = (p, content) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), content); };
-  const src = (p, date, extra) => mk(p, '---\ndate: ' + date + '\n' + (extra || '') + '---\nsource\n');
-  const page = (dirName, slug, sources, extra, body) => mk('wiki/' + dirName + '/' + slug + '.md', '---\ntitle: ' + slug + '\ntype: ' + dirName + '\n' + (extra || '') + 'sources:\n' + sources.map(s => '  - ' + s + '\n').join('') + '---\n\n# ' + slug + '\n' + (body || ''));
-
-  const early = 'sources/sessions/2026-01-05T101500-early.md';
-  const late = 'sources/sessions/2026-01-05T154353-late.md';
-  const sync = 'sources/syncs/slack/2026-01-05.md';
-  const older = 'sources/notes/2026-01-04-older.md';
-  const archived = 'sources/sessions/2026-01-06T090000-archived.md';
-  const mismatch = 'sources/sessions/2026-01-06T235900-mismatch.md';
-  src(early, '2026-01-05');
-  src(late, '2026-01-05');
-  src(sync, '2026-01-05');
-  src(older, '2026-01-04');
-  src(archived, '2026-01-06', 'status: archived\n');
-  src(mismatch, '2026-01-05');
-
-  page('topics', 'newer', [older]);
-  page('topics', 'late', [late, sync], '', '\nSee [[hub]].\n');
-  page('topics', 'early', [early], '', '\nSee [[hub]].\n');
-  page('topics', 'hub', [sync]);
-  page('topics', 'arch', [sync, archived]);
-  page('topics', 'leaf-a', [sync]);
-  page('topics', 'leaf-b', [sync]);
-  page('topics', 'mismatch', [mismatch]);
-  page('topics', 'gone', [late], 'status: retired\n');
-  page('topics', 'ghost', [archived]);
-  page('topics', 'pin', [older]);
-  page('people', 'pat', [sync]);
-
-  mk('wiki/INDEX.md', '---\nlast_compiled: 2026-01-06\npinned:\n  - pin\n---\n\n# Wiki Index\n\n## Topics (11)\n| Page | Last Updated |\n|------|-------------|\n' +
-    ['leaf-b', 'mismatch', 'hub', 'pin', 'ghost', 'early', 'arch', 'gone', 'late', 'leaf-a'].map(s => '| [[' + s + ']] | ' + (s === 'pin' ? '2000-01-01' : '2026-01-05') + ' |\n').join('') +
-    '| [[newer]] | 2026-01-06 |\n\n## People\n| Page | Summary | Last Updated | Pinned |\n|------|---------|-------------|--------|\n| [[pat|Pat]] | Uses a \\| b | 2026-01-05 | |\n');
-
-  const h = hotSet(buildGraph(dir), dir, 5);
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
-  const topics = h.sections[0] || { ranked: [], selected: [], pinned: [], excluded: {} };
-  const order = topics.ranked.map(r => r.slug);
-  const at = s => order.indexOf(s);
-  const time = s => (topics.ranked.find(r => r.slug === s) || {}).last_source_time;
-  return [
-    ['hot-set: newer Last Updated outranks a newer source', order[0] === 'newer'],
-    ['hot-set: timed session sources order ties, ahead of date-only sources', at('late') === 1 && at('early') === 2 && time('late') === '2026-01-05T154353'],
-    ['hot-set: in-degree breaks ties among equal source times', at('hub') === 3],
-    ['hot-set: slug breaks remaining ties', order.slice(4).join(',') === 'arch,leaf-a,leaf-b,mismatch'],
-    ['hot-set: archived source does not count toward source time', time('arch') === '2026-01-05T000000'],
-    ['hot-set: filename time ignored when it disagrees with the frontmatter date', time('mismatch') === '2026-01-05T000000'],
-    ['hot-set: not-current and historical-only pages are excluded', at('gone') === -1 && at('ghost') === -1 && topics.excluded.not_current === 1 && topics.excluded.no_active_source === 1],
-    ['hot-set: a pin takes one of the per-type rows', topics.pinned.length === 1 && topics.pinned[0].slug === 'pin' && topics.selected.join(',') === 'newer,late,early,hub'],
-    ['hot-set: groups by INDEX section and reads Last Updated by column header', h.sections.map(s => s.type).join(',') === 'Topics,People' && h.sections[1].selected.join(',') === 'pat' && h.missing_from_index.length === 0],
-  ];
 }
 
 function selfTest() {
@@ -571,14 +376,6 @@ function selfTest() {
   checks.push(['delta in_degree == 1 (arch Architecture Notes current; alpha History excluded)', indeg('delta') === 1]);
   checks.push(['epsilon in_degree == 0 (code-fenced link ignored)', indeg('epsilon') === 0]);
 
-  const r = rediscover(graph, dir, today, [], opt.coldDays, opt.k);
-  const pickSlugs = r.picks.map(p => p.slug);
-  checks.push(['rediscover picks beta (cold + in_degree>=1)', pickSlugs.includes('beta')]);
-  checks.push(['rediscover excludes proj (projection-only, no qualifying source)', !pickSlugs.includes('proj')]);
-  checks.push(['rediscover excludes gamma (recent, not cold)', !pickSlugs.includes('gamma')]);
-  checks.push(['rediscover <=1 per type yields a single topics pick', r.picks.filter(p => p.type === 'topics').length === 1]);
-  checks.push(['rediscover excludes gone (cold + linked, status begins with retired)', !pickSlugs.includes('gone') && r.excluded.not_current === 1]);
-  checks.push(['rediscover keeps won eligible (closed-won is not a not-current status)', pickSlugs.includes('won')]);
   checks.push(['graph records flag gone as not_current and won as current', pageRecords(graph, dir, today).filter(x => x.not_current).map(x => x.slug).join(',') === 'gone']);
 
   const st = staleness(dir, graph.pages.get('beta'), today);
@@ -608,14 +405,12 @@ function selfTest() {
 
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
 
-  checks.push(...hotSetSelfChecks());
-
   let ok = true;
   for (const [label, pass] of checks) {
     if (!pass) ok = false;
     process.stderr.write('self-test: ' + (pass ? 'PASS' : 'FAIL') + ' — ' + label + '\n');
   }
-  if (ok) { process.stderr.write('self-test: OK — connection graph, rediscovery, and hot-set ranking behave as specified.\n'); process.exit(0); }
+  if (ok) { process.stderr.write('self-test: OK — connection graph and cold-page queries behave as specified.\n'); process.exit(0); }
   process.stderr.write('self-test: BROKEN — refusing to certify.\n');
   process.exit(2);
 }
