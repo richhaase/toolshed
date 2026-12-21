@@ -136,9 +136,9 @@ the explicit validation and privacy commands required by the workflow above.
 ## Current plugins
 
 - **memento** — Memory-base workflows (memento-config, compile, health-check,
-  save, ama, followups). Six-skill core: idempotent setup/config,
+  save, ama, followups, recall). Includes setup/config, read-only lookup,
   sources -> wiki compilation with an on-demand INDEX, read-only
-  cache/provenance/privacy diagnostics, passive session capture, active
+  freshness/provenance/privacy diagnostics, passive session capture, active
   LLM-driven interview, and queue review.
 - **actuary** — Audit and evaluate Agent Skills against agentskills.io spec
   and authoring best practices. First skill: `skill-audit` (read-only L1/L2/L3
@@ -167,8 +167,8 @@ the explicit validation and privacy commands required by the workflow above.
   the same conceptual context. In this repo, `AGENTS.md` is canonical and
   `CLAUDE.md` is a thin pointer to it.
 - For Memento consumer repos, treat `AGENTS.md` as the canonical shared
-  Memento context. `CLAUDE.md` should be a thin harness entrypoint that
-  routes to it, not a duplicated copy of the same Memento state.
+  Memento instructions. Keep entity schemas in `memento/entity-types.md` for new
+  roots. `CLAUDE.md` should be a thin harness entrypoint that routes to it, not a duplicated copy of the same Memento state.
 - Prefer generic wording in skills: "agent entrypoint" rather than only
   `CLAUDE.md`, unless the instruction is explicitly Claude-specific.
 - Memento should use harness-native background-agent primitives where

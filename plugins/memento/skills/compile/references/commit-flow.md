@@ -31,9 +31,7 @@ what makes the scoped directory pathspecs below safe.
    `sources/eval/runs/` is the only `sources/` path compile stages; it records
    Step 7.5 verdicts and may contain append-only telemetry left by an earlier
    interrupted run. Compile never modifies `AGENTS.md`, so it is not staged.
-   Compile still reads the Entity Types registry from canonical `AGENTS.md`;
-   migrate old `CLAUDE.md`-only Mementos with `memento-config` before running
-   it.
+   The entity registry is also read-only.
 2. Verify the staged scope before committing:
    ```bash
    invalid=""

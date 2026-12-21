@@ -24,7 +24,7 @@ path into `AGENTS.md` or other committed Memento data).
 
 In-degree is the count of distinct pages with a current edge **into** a page.
 
-## Staleness (L3-derived, regenerable)
+## Staleness (source-derived, regenerable)
 
 A page's freshness is `today − max(date)` over its **active, non-projection, dated**
 contributing `sources:`. A page with no qualifying dated source is **excluded** from
@@ -40,7 +40,7 @@ build-graph [--root DIR] [--json]
             [--backlinks SLUG]      # pages with a current edge INTO SLUG
             [--neighbors SLUG]      # inbound + outbound for SLUG
             [--seed SLUG]           # cold pages within graph distance 1–2 of SLUG, staleness desc
-            [--coupled SLUG]        # cold pages sharing a qualifying L3 source with SLUG (bibliographic coupling)
+            [--coupled SLUG]        # cold pages sharing a qualifying source with SLUG (bibliographic coupling)
             [--cold-days N]         # staleness threshold for cold (default 60)
             [--self-test]
 Exit: 0 ok · 64 usage · 2 runtime error.
@@ -52,12 +52,9 @@ Default (no query flag) emits the full graph: every page with `not_current`, `in
 
 ## How the two goals are served
 
-- **Connection graph (agent traversal):** the only always-resident affordance is the
-  coarse `grep -rlF '[[<slug>]]' wiki/` line in the AGENTS.md Lookup Hierarchy. For
-  exact, current-state, deduped backlinks/neighbors, a memento skill (or the user)
-  runs `build-graph --backlinks`/`--neighbors`. The grep is a superset (it matches
-  history sections, superseded pages, and is undeduped) — trust `build-graph` for
-  current-state counts.
+- **Connection graph (agent traversal):** use `build-graph --backlinks` or
+  `--neighbors` for current links. Text search also matches historical sections
+  and retired pages.
 - **On-demand, task-conditioned rediscovery:** `--seed <page the agent is reading>`
   and `--coupled <slug>` surface cold knowledge connected to the current task with no
   vectors and no always-resident cost.

@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+function search(root, terms, limit) {
+  const results = {};
+  const matches = s => {
+    const lower = s.toLowerCase();
+    return terms.some(t => lower.includes(t));
+  };
+  const indexed = new Map();
+  for (const area of ['wiki', 'sources']) {
+    const hits = [];
+    function visit(relative) {
+      const entries = fs.readdirSync(path.join(root, relative), { withFileTypes: true });
+      if (relative === 'wiki') {
+        entries.sort((a, b) => Number(b.name === 'INDEX.md') - Number(a.name === 'INDEX.md'));
+      }
+      for (const entry of entries) {
+        const file = relative + '/' + entry.name;
+        if (file === 'sources/eval' || entry.name.startsWith('.') || entry.name === 'private') continue;
+        if (entry.isDirectory()) {
+          visit(file);
+          continue;
+        }
+        if (!entry.isFile() || !file.endsWith('.md')) continue;
+        const text = fs.readFileSync(path.join(root, file), 'utf8');
+        const lines = text.split(/\r?\n/);
+        if (file === 'wiki/INDEX.md') {
+          lines.forEach((row, i) => {
+            if (!matches(row)) return;
+            const link = row.match(/\[\[([^|\]]+)/);
+            if (link) indexed.set(path.basename(link[1], '.md'), i + 1);
+          });
+        }
+        const line = lines.findIndex(matches);
+        const named = matches(entry.name);
+        const slug = path.basename(entry.name, '.md');
+        const indexLine = area === 'wiki' ? indexed.get(slug) : undefined;
+        if (line < 0 && !named && !indexLine) continue;
+        const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
+        const metadata = end > 0 ? lines.slice(1, end).join('\n') : '';
+        const date = metadata.match(/^date:\s*["']?(\d{4}-\d\d-\d\d)/m)?.[1]
+          || entry.name.match(/^(\d{4}-\d\d-\d\d)/)?.[1] || '';
+        const status = metadata.match(/^status:[ \t]*["']?([\w-]+)/m)?.[1];
+        hits.push({ file, line: line + 1 || null, indexLine, date, status, named });
+      }
+    }
+    const dir = path.join(root, area);
+    if (fs.existsSync(dir)) {
+      if (!fs.lstatSync(dir).isDirectory()) throw new Error('Expected a directory: ' + area);
+      visit(area);
+    }
+    hits.sort((a, b) => Number(!!b.indexLine) - Number(!!a.indexLine)
+      || b.date.localeCompare(a.date) || b.named - a.named || b.file.localeCompare(a.file));
+    results[area] = { total: hits.length, matches: hits.slice(0, limit) };
+  }
+  return results;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const all = args[0] === '--all';
+  if (all) args.shift();
+  const root = args.shift();
+  const terms = args.map(t => t.trim().toLowerCase()).filter(Boolean);
+  if (!root || !terms.length || !fs.existsSync(path.join(root, 'sources'))) {
+    console.error('usage: lookup [--all] MEMENTO_ROOT TERM [ALIAS ...]');
+    process.exit(64);
+  }
+  console.log(JSON.stringify(search(root, terms, all ? Infinity : 10), null, 2));
+}
+
+main();

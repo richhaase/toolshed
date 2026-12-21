@@ -1,7 +1,6 @@
 # <img src="assets/icon.png" width="64" height="64" align="middle" alt=""> memento — Personal Memory Base Plugin
 
-A multi-layer cache memory base with automated compilation from sources to
-wiki to canonical `AGENTS.md` context.
+Capture decisions, retrieve evidence immediately and compile a linked wiki on demand.
 
 The plugin can be installed globally. Its skills resolve the Memento data root before
 reading or writing, so the wiki can live in one configured directory while the
@@ -22,28 +21,17 @@ Release-oriented trigger fixtures live beside the collision-prone skills under
 `evals/trigger-queries.json`. They are balanced, harness-neutral inputs for
 measuring activation; they are evidence data, not a claimed behavioral pass.
 
-## Cache model
+## Finding records
 
-The Memento treats knowledge like a CPU cache hierarchy. The full chain is
-**L2 -> L3 -> source of truth**. There is no always-loaded L1: `AGENTS.md`
-holds operating rules and the Entity Types registry, and `/compile` never
-writes to it, so no status snapshot rides along in every session.
+Use `/recall <topic or question>` to [search original records and the wiki](skills/_shared/references/lookup.md)
+together. A fresh save is searchable even before the first compile.
+The optional Node.js helper scans local Markdown and returns matching locations
+without creating an index or opening private notes.
 
-- **L2 — Wiki** (loaded on demand): Compiled topic pages. `wiki/INDEX.md` is
-  the catalog agents open first.
-- **L3 — Sources** (cold storage): Raw ingestion. **L3 is not uniformly
-  authority** — it holds two kinds of source:
-  - **Captured sources** (authoritative): session captures, manual notes,
-    meeting records. The record itself; nothing lives below them. Immutable
-    once written.
-  - **Projected sources** (cache over an external system): provider syncs that
-    mirror a live system of record — an issue tracker, a code host. The
-    authority lives *below* L3, in the source system, which updates
-    independently. A projected source caches it exactly as L2 caches L3. It
-    carries `cache: projection` + `source_of_truth: <provider>` + `as_of:`
-    frontmatter so the rest of the pipeline can tell it apart from a captured
-    source.
-Compilation flows upward: L3 -> L2. The `/compile` skill handles the full pipeline.
+- **Wiki** — `wiki/INDEX.md` catalogs compiled topics. Follow citations for evidence.
+- **Captured sources** — dated original records such as decisions and meeting notes.
+- **Projected sources** — external snapshots with `cache: projection`,
+  `source_of_truth: <provider>` and `as_of:`. Check live systems for current facts.
 
 **Events vs. state in projected sources.** A projected source records two things
 differently. *Events* — dated, immutable facts ("merged on D", "transitioned to
@@ -67,6 +55,16 @@ On a fresh directory, this scaffolds the structure and walks you through
 customizing entity types, profile, and nicknames. On an existing Memento,
 it detects current state and offers a targeted update branch (add an entity
 type, modify an entity type, update profile, update nicknames).
+
+## Entity registry
+
+New roots store schemas and private routing in `memento/entity-types.md`.
+Keep operating rules in `AGENTS.md` and the Claude import in `CLAUDE.md`.
+Ordinary lookup needs no schema. Registry consumers use
+`skills/_shared/scripts/entity-registry ROOT`, which also accepts existing
+inline `## Entity Types` sections in `AGENTS.md`. Conflicting registries
+require manual resolution. To migrate, upgrade all readers first, then ask
+`/memento-config` to move the inline registry. Compilation never migrates it.
 
 ## Memento root configuration
 
@@ -108,7 +106,8 @@ Bundled scripts:
 ## Directory structure
 
 ```
-sources/                # L3 — raw inputs
+memento/entity-types.md # Entity schemas and privacy routing
+sources/                # Original records
 ├── sessions/           # /save captures from conversations
 ├── syncs/              # Automated pulls (one subdir per provider)
 │   └── <provider>/     # e.g., concept2/, github/
@@ -118,7 +117,7 @@ sources/                # L3 — raw inputs
     ├── fixtures/       #   regression.json (must stay 100%) + capability.json (threshold)
     ├── verdict-contract.json  #   thresholds + the frozen verdict shape
     └── runs/           #   <date>.jsonl — every gate verdict (retrieval integrity, measured)
-wiki/                   # L2 — compiled knowledge
+wiki/                   # Compiled knowledge
 ├── INDEX.md            # Master index with freshness + pinned status
 └── <entity-type>/      # Subdirs per entity type
 private/                # Sensitive notes — never compiled
@@ -155,10 +154,8 @@ out to be a real commitment that belongs in the issue tracker).
 
 ## Health and eval discipline
 
-L2 is a generated projection over L3 sources, not authority — and a
-*projected* L3 source (a provider sync) is itself a projection over its upstream
-system, not authority. Use
-`health-check` before adding retrieval machinery: it audits cache freshness,
+Check original records and upstream systems when a summary looks stale.
+`health-check` audits freshness,
 broken evidence paths, compile metadata drift, public-surface privacy risks,
 open queue visibility, and eval readiness without reading `private/` or writing
 repairs.
@@ -199,16 +196,14 @@ this Memento is working.
 | Skill | Description |
 |-------|-------------|
 | `memento-config` | Idempotent setup-and-update surface — scaffolds new Mementos, offers a targeted update branch on existing ones |
-| `compile` | Full pipeline: L3 -> L2 (sources -> wiki) plus `wiki/INDEX.md`, with a deterministic eval gate + snapshot-backed rollback protecting the exact pre-run output state |
+| `recall` | Read-only lookup across saved records and compiled pages |
+| `compile` | Build the wiki from sources plus `wiki/INDEX.md`, with a deterministic eval gate + snapshot-backed rollback protecting the exact pre-run output state |
 | `health-check` | Read-only doctor for stale projections, broken evidence paths, privacy lint, compile metadata drift, and golden-query eval readiness; `eval` runs the deterministic scorer (`eval-score`) against the committed fixtures |
 | `save` | Passive end-of-session capture — extract decisions, research, durable knowledge, private notes, and at most one confirmed follow-up |
 | `ama` | Active LLM-driven interview — read the wiki, ask the user to fill gaps, capture answers as a session source |
 | `followups` | Review open follow-ups: `list` (default, expired-first) prints the inventory, `show <slug>` renders one item read-only, `walk` triages one at a time (keep, dismiss, answer, note, file-and-dismiss) and routes sensitive answers/notes to `private/` |
 
-For lookup, start at `wiki/INDEX.md`, open the wiki page, and descend into
-`sources/` as needed. Resolve current state from the live system of record. For passive capture, edit
-files under `sources/` directly or use `/save` at session end. For active
-capture, run `/ama` to let the agent interview you on what's missing.
+Use `/save` for session capture and `/ama` to fill gaps.
 Supersession is a manual frontmatter edit (see Source status below).
 
 ## Source status
@@ -232,7 +227,7 @@ synthesis.
 
 ## Design principles
 
-- **Multi-layer cache.** L2 (wiki, via `wiki/INDEX.md`) -> L3 (sources). Progressive disclosure, loaded on demand.
+- **On-demand lookup.** Search both saved records and wiki pages. Read only relevant evidence.
 - **Convention over configuration.** File existence = open task. Frontmatter = metadata. Directories = organization.
 - **Local-first.** Git repo, no remote required.
 - **Additive.** Wiki compilation never destroys historical content.

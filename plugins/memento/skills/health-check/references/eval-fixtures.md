@@ -44,7 +44,7 @@ Fixtures are stored as JSON (node-native; the scorer is dependency-free):
 
 Suggested labels:
 
-- Layers: `L2`, `L3`, `domain`, `private`, `abstain`.
+- Legacy fixture identifiers (preserved for compatibility): `L2`, `L3`, `domain`, `private`, `abstain`.
 - Failure modes: `freshness`, `provenance`, `privacy`, `routing`, `task-state`, `integrity`.
 
 ## What the gate can and cannot verify

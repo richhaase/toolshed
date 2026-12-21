@@ -1,9 +1,14 @@
 # Entity Types registry and wiki INDEX seed
 
 Read by `memento-config` Phase 2 when writing interview answers into
-`AGENTS.md` and by the Update branch when adding or modifying an entity type.
+`memento/entity-types.md` and by the Update branch when adding or modifying an entity type.
 The `## Entity Types` registry is the machine-readable contract that `compile`,
 `save`, `ama`, and `followups` all read.
+
+Resolve the current registry with `../_shared/scripts/entity-registry "$MEMENTO_ROOT"`.
+The path is relative to the data root. Existing inline registries in
+`AGENTS.md` work without migration. Repair duplicate or invalid registries
+before editing. Never merge competing privacy rules implicitly.
 
 ## Registry shape
 

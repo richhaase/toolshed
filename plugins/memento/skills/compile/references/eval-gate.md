@@ -64,7 +64,7 @@ The scorer appends telemetry to `sources/eval/runs/<today>.jsonl` and exits:
   ../_shared/scripts/compile-output-guard cleanup --snapshot "$COMPILE_SNAPSHOT"
   ```
 
-The Step -1 snapshot restores `AGENTS.md` and `wiki/` to their exact pre-run
+The Step -1 snapshot restores `wiki/` to its exact pre-run
 state even outside Git. Fail closed: an unavailable scorer is not a clean bill
 of health. On `fail`, the scorer also writes
 `sources/followups/compile-eval-fail-<today>.md` naming failed fixtures. Report

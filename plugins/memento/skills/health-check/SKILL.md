@@ -1,6 +1,6 @@
 ---
 name: health-check
-description: Audit a Memento for cache drift, stale projections, broken evidence paths, privacy-boundary risks, compile metadata drift, open queue visibility, or golden-query eval readiness. Use when the user asks for a health check, doctor, audit, staleness check, provenance check, privacy lint, wiki/source (L2/L3) integrity check, or whether a Memento is current. Read-only by default and focused on public surfaces. Not for auditing an Agent Skill, plugin, or marketplace against the skills spec — that is `actuary:skill-audit`.
+description: Audit a Memento for wiki drift, stale projections, broken evidence paths, privacy-boundary risks, compile metadata drift, open queue visibility, or golden-query eval readiness. Use when the user asks for a health check, doctor, audit, staleness check, provenance check, privacy lint, wiki/source integrity check, or whether a Memento is current. Read-only by default and focused on public surfaces. Not for auditing an Agent Skill, plugin, or marketplace against the skills spec — that is `actuary:skill-audit`.
 compatibility: Requires Bash; eval and connection-graph diagnostics additionally require Node.js. Git is used when present for repository diagnostics.
 argument-hint: "[doctor|privacy|eval|fixtures|full]"
 user-invocable: true
@@ -9,10 +9,8 @@ allowed-tools: Read Glob Grep Bash
 
 # Memento Health Check
 
-Run read-only diagnostics on a Memento. This skill exists to keep the L3 -> L2
-cache model honest: L2 (`wiki/`, entered through `wiki/INDEX.md`) is a
-generated projection over L3 sources, not authority. `AGENTS.md` holds usage
-rules and the Entity Types registry; compile does not write it.
+Run read-only diagnostics on wiki freshness, evidence and privacy boundaries.
+Use [shared lookup](../_shared/references/lookup.md) for targeted comparisons.
 
 ## Memento root
 
@@ -71,7 +69,9 @@ checks manually.
 
 Start with the public root files:
 
-1. Read `AGENTS.md` if present, otherwise `CLAUDE.md`.
+1. Read `AGENTS.md` and the registry resolved by
+   `../_shared/scripts/entity-registry "$MEMENTO_ROOT"`. Report resolver errors
+   and skip checks that require a valid schema.
 2. Read `wiki/INDEX.md` if present.
 3. Inspect public `sources/` Markdown only.
 4. Inspect `data/` only as a domain store, not as generic memory. A skill or
@@ -87,18 +87,18 @@ Compare the wiki index freshness to active public sources:
 - Per-page `Last Updated` dates in `wiki/INDEX.md`.
 - Active source dates and filesystem/git changes newer than the last compile.
 
-Report pages or INDEX rows that appear older than active L3 evidence. Do
+Report pages or INDEX rows that appear older than active sources. Do
 not call this a definitive stale answer unless the source clearly touches the
 same entity or topic; otherwise mark it as "needs compile/routing review."
 
-**Projected sources have a freshness floor below L3.** A source marked
+**Check upstream freshness independently.** A source marked
 `cache: projection` (a provider sync over an external system of record) is itself
 a cache over its `source_of_truth`; its `as_of` can lag the live system even when
 the wiki is perfectly in sync with the file. Flag wiki claims derived
 from a projected source that assert mutable current state (status, open/closed,
 review state) as a bare present-tense fact rather than carrying an `as of <date>`
 qualifier — those should defer to a live refresh from the source, not the cache.
-Do not treat a projected L3 file as ground truth for current state the way a
+Do not treat a projected file as ground truth for current state the way a
 captured source is.
 
 ### Check 2: Broken Evidence Paths
@@ -167,7 +167,7 @@ Inspect active `sources/followups/*.md`:
   queue is meant to be small enough to walk in a single sitting.
 - Memento does not create or assume a task store by default. If a public root
   policy file declares `<!-- MEMENTO_TASK_STORE: sources/tasks -->`, treat
-  `sources/tasks/` as an intentional L3 source collection and apply the normal
+  `sources/tasks/` as an intentional source collection and apply the normal
   source-integrity checks; do not recommend moving or deleting it merely
   because it contains tasks. Without that declaration, any presence of
   `sources/tasks/` is a P2 finding because it may be a legacy task cache.
@@ -199,7 +199,7 @@ skill or a source note if compiled knowledge depends on it.
 ### Check 9: Domain Store Consistency
 
 When a skill owns structured `data/`, compare compiled wiki claims against the
-documented canonical data path. If L2 points at an old source path while a skill
+documented canonical data path. If the wiki points at an old source path while a skill
 uses `data/<name>.json`, report domain-store drift.
 
 ### Check 10: Wiki Frontmatter Schema

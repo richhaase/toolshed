@@ -145,6 +145,10 @@ print_header() {
 
 check_required_files() {
   have_file AGENTS.md || emit P1 "Missing canonical AGENTS.md" "AGENTS.md" "Memento should have a shared agent entrypoint."
+  local error
+  if ! error="$("$SCRIPT_DIR/../../_shared/scripts/entity-registry" "$MEMENTO_ROOT" 2>&1)"; then
+    emit P1 "Entity registry unavailable" "memento/entity-types.md" "$error"
+  fi
   have_file wiki/INDEX.md || emit P1 "Missing wiki index" "wiki/INDEX.md" "Compile output index is absent."
 }
 

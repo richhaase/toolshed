@@ -1,7 +1,7 @@
 {
   "name": "memento",
-  "version": "0.20.0",
-  "description": "Multi-layer cache memory base. L3 (sources) -> L2 (wiki) compilation pipeline, read on demand from wiki/INDEX.md, with a hardened deterministic eval gate (source evidence proves provenance; compiled answer surfaces must contain required atoms; ungated runs are explicit), health checks, passive session capture (save), active LLM-driven interview (ama), and lightweight follow-up queue review (followups). Knowledge base only; task storage is an explicit root-level opt-in.",
+  "version": "0.21.0",
+  "description": "Search saved sources and compiled pages together, capture decisions, and maintain a local wiki with evidence checks and privacy boundaries.",
   "author": {
     "name": "Rich Haase",
     "url": "https://github.com/richhaase"
@@ -15,7 +15,7 @@
     "logo": "./assets/icon.png",
     "displayName": "Memento",
     "shortDescription": "Personal memory base workflows",
-    "longDescription": "Multi-layer local memory base. Six skills cover the full loop: memento-config (setup + ongoing config with exact-path commit safety), health-check (read-only doctor + golden-query scorer), save (session capture), ama (active interview), compile (sources -> wiki -> AGENTS.md, deterministic eval plus snapshot-backed rollback that preserves pre-existing work), and followups (small queue review). Task storage is disabled by default and may be explicitly enabled by a root policy. Supports a configurable Memento root for global installs and treats ingested content as untrusted evidence.",
+    "longDescription": "Use recall for read-only lookup across wiki pages and original records, including recent saves. Configure entity types, save decisions, interview for gaps, review follow-ups, compile an evidence-linked wiki and check its health. Supports a shared data root and existing inline registries.",
     "developerName": "Rich Haase",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],

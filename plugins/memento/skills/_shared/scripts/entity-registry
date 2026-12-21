@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${1:?usage: entity-registry ROOT [--allow-missing]}"
+file=memento/entity-types.md
+fail() { echo "entity-registry: $1" >&2; exit 2; }
+
+if [[ ! -e "$root" && "${2:-}" == --allow-missing ]]; then exit 0; fi
+[[ -d "$root" ]] || fail "missing root"
+[[ ! -L "$root/memento" && ! -L "$root/$file" ]] || fail "refusing symlinked configuration"
+
+registry=""
+for candidate in "$file" AGENTS.md CLAUDE.md; do
+  target="$root/$candidate"
+  [[ -e "$target" ]] || continue
+  [[ -f "$target" && -r "$target" ]] || fail "cannot read $candidate"
+  state=$(awk '
+    /^##[[:space:]]+Entity Types[[:space:]]*$/ { count++; inside=1; next }
+    /^##?[[:space:]]/ { inside=0 }
+    inside && /^###[[:space:]]+[^[:space:]]/ { found=1 }
+    END { print !count ? "absent" : (count == 1 && found ? "valid" : "invalid") }
+  ' "$target")
+  if [[ "$state" == absent && "$candidate" != "$file" ]]; then continue; fi
+  [[ "$state" == valid ]] || fail "invalid $candidate registry"
+  [[ "$candidate" != CLAUDE.md ]] || fail "legacy CLAUDE.md registry; move it to $file first"
+  [[ -z "$registry" ]] || fail "registries in both $registry and $candidate; resolve before continuing"
+  registry="$candidate"
+  if [[ "$candidate" == AGENTS.md ]]; then break; fi
+done
+
+if [[ -n "$registry" ]]; then
+  echo "$registry"
+elif [[ "${2:-}" != --allow-missing ]]; then
+  fail "missing Entity Types registry; run memento-config"
+fi
