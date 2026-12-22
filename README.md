@@ -73,12 +73,10 @@ build downloads Python packages and the voice model, all into
 
 ### <img src="plugins/memento/assets/icon.png" width="48" height="48" align="middle" alt=""> [Memento](plugins/memento/) — Personal Memory Base
 
-Multi-layer cache memory base with automated compilation. Treats knowledge
-like a cache hierarchy: L2 (wiki, opened on demand from `wiki/INDEX.md`) ->
-L3 (sources, cold storage). `AGENTS.md` carries rules and the entity registry,
-never compiled status. Claude Code uses a thin `CLAUDE.md` entrypoint that
-imports `AGENTS.md`. Includes setup, compilation, read-only
-health checks, session capture, active interview, and follow-up queue review.
+Search saved records and wiki pages together with `/recall`, including
+decisions saved since the last compile. Compile sources into a linked wiki
+on demand. Entity schemas live in `memento/entity-types.md` for new roots.
+Existing inline registries still work.
 
 Memento can be installed globally while the actual wiki lives in one configured
 data root. Set `MEMENTO_ROOT=/path/to/memento` or add a `.memento-root` file to

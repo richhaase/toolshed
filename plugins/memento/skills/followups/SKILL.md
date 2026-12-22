@@ -226,8 +226,11 @@ Wait for the answer. Take the action below. Then move on.
 
 ### Privacy routing for answer / note
 
-Before writing context supplied through `answer` or `note`, read the Entity
-Types registry in canonical `AGENTS.md` and identify any entity types with
+Before writing an answer or note:
+
+Run `../_shared/scripts/entity-registry "$MEMENTO_ROOT"` and read the
+`## Entity Types` section in the returned root-relative file. On error,
+stop and report the diagnostic. Identify any entity types with
 `private_notes: yes` and their configured filename patterns. Classify the new
 context using the same boundary as Save and AMA:
 

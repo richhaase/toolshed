@@ -83,23 +83,13 @@ contracts, not optional background:
 
 ## Phase 0: Detect mode
 
-Before scaffolding, check whether `MEMENTO_ROOT` already looks like a
-configured Memento. The signal is a canonical `AGENTS.md` containing an
-`## Entity Types` section.
+Locate the registry before writing. A standalone or inline registry means
+update mode. Never fall back to setup on a resolver error.
 
 ```bash
-if grep -q '^## Entity Types' "$MEMENTO_ROOT/AGENTS.md" 2>/dev/null; then
-  MODE=update
-elif grep -q '^## Entity Types' "$MEMENTO_ROOT/CLAUDE.md" 2>/dev/null; then
-  echo "memento-config: the registry is in CLAUDE.md; move that file's content into AGENTS.md, leave only @AGENTS.md in CLAUDE.md, then rerun" >&2
-  exit 1
-else
-  MODE=new
-fi
+registry="$(../_shared/scripts/entity-registry "$MEMENTO_ROOT" --allow-missing)" || exit 1
+if [[ -n "$registry" ]]; then MODE=update; else MODE=new; fi
 ```
-
-A registry held only in `CLAUDE.md` is an unsupported older layout. Relay that
-message and stop; do not move the content yourself.
 
 - **`MODE=new`** → run Phase 1 (scaffold) followed by Phase 2 (full
   interview). This is the original setup flow.
@@ -131,13 +121,13 @@ Read `references/scaffold-layout.md` for the canonical tree and what each
 directory holds, then create all directories:
 
 ```bash
-mkdir -p "$MEMENTO_ROOT"/sources/sessions "$MEMENTO_ROOT"/sources/syncs "$MEMENTO_ROOT"/sources/notes "$MEMENTO_ROOT"/sources/followups "$MEMENTO_ROOT"/sources/eval/fixtures "$MEMENTO_ROOT"/sources/eval/runs "$MEMENTO_ROOT"/wiki "$MEMENTO_ROOT"/private
+mkdir -p "$MEMENTO_ROOT"/memento "$MEMENTO_ROOT"/sources/sessions "$MEMENTO_ROOT"/sources/syncs "$MEMENTO_ROOT"/sources/notes "$MEMENTO_ROOT"/sources/followups "$MEMENTO_ROOT"/sources/eval/fixtures "$MEMENTO_ROOT"/sources/eval/runs "$MEMENTO_ROOT"/wiki "$MEMENTO_ROOT"/private
 ```
 
 ### Starter context files
 
 Write canonical `AGENTS.md` at the repo root with the base structure below.
-Phase 2 will add the Entity Types registry and other customizations. If
+Phase 2 writes the registry separately. If
 `AGENTS.md` already exists, never overwrite it; merge the missing Memento sections
 instead.
 
@@ -215,14 +205,10 @@ nicknames. Carry those answers into the customizations below.
 
 ### Apply customizations
 
-Based on interview answers, write the Entity Types registry and other
-customizations into `AGENTS.md`. `CLAUDE.md` should remain a thin harness
-entrypoint that imports `AGENTS.md`. This is the most important output — all
-other memento skills read `AGENTS.md` to know how to operate.
-
 #### Entity Types registry
 
-Add an `## Entity Types` section to `AGENTS.md`. This is a machine-readable
+Create `memento/entity-types.md` with an `## Entity Types` heading.
+Include this path in the commit safety checks. This is the machine-readable
 registry that `compile`, `save`, `ama`, and `followups` reference. Read
 `references/entity-registry.md` for the registry shape and the meaning of each
 per-type property, then write the types, fields, and sections the interview
@@ -263,6 +249,7 @@ does from Phase 1).
 
 #### Commit customizations
 
+Verify the resolver returns `memento/entity-types.md` before committing.
 Add only files actually written by this interview to `MEMENTO_TOUCHED`, then
 use the exact-path staging and staged-diff verification in
 `references/commit-safety.md`:
@@ -279,6 +266,7 @@ Suggest they:
 - Use `/save` at end of sessions to capture value (decisions, research,
   durable notes, private notes; at most one user-confirmed
   follow-up per session — commitments go to the issue tracker, not here)
+- Use `/recall` to find records without waiting for compilation
 - Use `/ama` when they want the agent to interview them and fill gaps
   in the wiki
 - Run `/compile` after adding source material to refresh the wiki and
@@ -296,10 +284,17 @@ the full new-Memento interview. Instead, ask one top-level question:
 Offer these options via `AskUserQuestion` when the harness exposes it; otherwise
 ask one concise plain chat question:
 
+- **Move an inline registry** — only when requested. Preflight both paths
+  using the same commit safety checks. Move the exact `## Entity Types`
+  section (through the next level-one or level-two heading, exclusive, or
+  EOF) from `AGENTS.md` to a new `memento/entity-types.md`. Never overwrite
+  a destination. Leave a plain relative link in its place. Verify the
+  contents, surrounding instructions, and resolver result before committing
+  both files together. Upgrade all readers first.
 - **Add an entity type** — read `references/entity-registry.md`, then
   collect type name, `wiki_path`, `filename` pattern, `frontmatter`
   fields, `sections`, optional `private_notes`. Append the new entity
-  to the `## Entity Types` registry in `AGENTS.md`. Create the matching `wiki/<type>/`
+  to the resolved `## Entity Types` section. Create the matching `wiki/<type>/`
   directory. Add a section header for the type to `wiki/INDEX.md`
   if not already present. Suggest `/compile full` so existing
   sources get reorganized.
@@ -340,8 +335,8 @@ they're done, exit.
   legacy data. Default to leaving it alone.
 - **Legacy hot set.** If `AGENTS.md` still has a `<!-- HOT SET START/END -->`
   region from an older plugin version, `/compile` no longer refreshes it and it
-  will go stale. Offer to remove the region and update the Lookup Hierarchy to
-  the current template; change it only on the user's yes.
+  will go stale. Offer to remove the region and replace outdated lookup instructions
+  with the current template; change it only on the user's yes.
 - **Renaming an entity type** affects every wiki page, source
   reference, and INDEX row of that type. Treat as heavy. Confirm
   the user actually wants to do this and recommend running

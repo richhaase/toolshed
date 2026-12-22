@@ -10,7 +10,7 @@
     {
       "name": "memento",
       "source": "./plugins/memento",
-      "description": "Personal memory base with sources, wiki, and an always-resident hot set.",
+      "description": "Search saved records and compile an on-demand personal wiki.",
       "category": "Productivity"
     },
     {

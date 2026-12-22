@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'memento-lookup-'));
+const run = (script, ...args) => execFileSync(path.join(__dirname, script), args, {
+  encoding: 'utf8', stdio: 'pipe'
+}).trim();
+const lookup = (...args) => JSON.parse(run('lookup', root, ...args));
+const resolve = (...args) => run('entity-registry', root, ...args);
+function put(file, text) {
+  const target = path.join(root, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, text);
+}
+
+try {
+  put('AGENTS.md', '# Memory\n');
+  assert.equal(resolve('--allow-missing'), '');
+  assert.throws(() => resolve(), /missing Entity Types/);
+  const schema = '## Entity Types\n\n### books\n- **private_notes:** yes\n';
+  put('AGENTS.md', '## Entity Types\n## Other\n### unrelated\n');
+  assert.throws(() => resolve('--allow-missing'), /invalid/);
+  put('AGENTS.md', schema);
+  assert.equal(resolve(), 'AGENTS.md');
+  put('memento/entity-types.md', '## Entity Types\n');
+  assert.throws(() => resolve('--allow-missing'), /invalid/);
+  put('memento/entity-types.md', schema);
+  assert.throws(() => resolve(), /both/);
+  put('AGENTS.md', '# Memory\n');
+  assert.equal(resolve(), 'memento/entity-types.md');
+
+  put('sources/notes/first.md', '---\ndate: 2001-01-01\nstatus: superseded\n---\nCitrine');
+  assert.equal(lookup('citrine').sources.matches[0].status, 'superseded');
+  put('wiki/INDEX.md', '| [[orchard]] | Citrine | 2001-01-01 |');
+  put('wiki/topics/orchard.md', 'Old summary');
+  for (let i = 0; i < 12; i++) put('wiki/topics/z' + i + '.md', 'Citrine');
+  put('sources/notes/decision.md', '---\ndate: 2001-02-01\n---\nCitrine revised');
+  put('sources/notes/other.md', 'Lemon');
+  put('private/diary.md', 'Citrine');
+  put('sources/eval/fixtures/test.md', 'Citrine');
+  fs.symlinkSync(path.join(root, 'private'), path.join(root, 'sources/link'));
+  fs.symlinkSync(path.join(root, 'private/diary.md'), path.join(root, 'wiki/link.md'));
+  const result = lookup('CITRINE', 'lemon');
+  assert.equal(result.wiki.matches[0].file, 'wiki/topics/orchard.md');
+  assert.equal(result.wiki.matches[0].indexLine, 1);
+  assert.equal(result.wiki.matches.length, 10);
+  assert.equal(result.wiki.total, 14);
+  assert.equal(result.sources.total, 3);
+  assert.equal(result.sources.matches[0].file, 'sources/notes/decision.md');
+  assert.equal(result.sources.matches[0].line, 4);
+  assert.equal(JSON.parse(run('lookup', '--all', root, 'citrine')).wiki.matches.length, 14);
+  assert.equal(lookup('.*').sources.total, 0);
+  assert.throws(() => lookup('  '));
+  console.log('Registry and lookup tests passed');
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}

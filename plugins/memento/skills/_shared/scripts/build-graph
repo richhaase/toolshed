@@ -154,7 +154,9 @@ function extractBodyEdges(bodyLines, denylist) {
 }
 
 function parseRegistryHistorical(root) {
-  const text = slurp(path.join(root, 'AGENTS.md')) || slurp(path.join(root, 'CLAUDE.md'));
+  const registry = cp.execFileSync(path.join(__dirname, 'entity-registry'),
+    [root, '--allow-missing'], { encoding: 'utf8' }).trim();
+  const text = registry && fs.readFileSync(path.join(root, registry), 'utf8');
   const map = {};
   if (!text) return map;
   const lines = text.split('\n');
@@ -162,7 +164,7 @@ function parseRegistryHistorical(root) {
   let curType = null;
   for (const line of lines) {
     if (/^##\s+Entity Types\s*$/.test(line)) { inRegistry = true; continue; }
-    if (inRegistry && /^##\s+/.test(line)) break;
+    if (inRegistry && /^##?\s+/.test(line)) break;
     if (!inRegistry) continue;
     const t = line.match(/^###\s+(.+?)\s*$/);
     if (t) { curType = t[1].trim(); continue; }
@@ -368,9 +370,14 @@ function selfTest() {
   mk('wiki/customers/won.md', '---\ntitle: Won\ntype: customers\nstatus: closed-won\nsources:\n  - sources/notes/old-status.md\n---\n\n# Won\n');
 
   const graph = buildGraph(dir);
+  fs.mkdirSync(path.join(dir, 'memento'));
+  fs.renameSync(path.join(dir, 'AGENTS.md'), path.join(dir, 'memento/entity-types.md'));
+  mk('AGENTS.md', '# Memory Base\n');
+  const external = buildGraph(dir);
   const indeg = s => graph.inbound.get(s).size;
   const checks = [];
 
+  checks.push(['external registry excludes historical links', external.inbound.get('beta').size === 2]);
   checks.push(['beta in_degree == 2 (alpha related + keydec Key Decisions; post Postmortems excluded by registry)', indeg('beta') === 2]);
   checks.push(['gamma in_degree == 1 (alpha Overview)', indeg('gamma') === 1]);
   checks.push(['delta in_degree == 1 (arch Architecture Notes current; alpha History excluded)', indeg('delta') === 1]);

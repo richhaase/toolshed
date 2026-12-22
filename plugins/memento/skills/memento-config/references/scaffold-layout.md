@@ -5,7 +5,8 @@ Read by `memento-config` Phase 1 before creating the base structure. The
 created; this file records what each directory holds and why.
 
 ```
-sources/                # L3 — raw inputs, cold storage
+memento/entity-types.md # On-demand entity schemas and private routing
+sources/                # Original records
 ├── sessions/           # /save captures from conversations
 ├── syncs/              # Automated pulls from external services
 │   └── <provider>/     # One dir per source (concept2/, github/, etc.)
@@ -15,7 +16,7 @@ sources/                # L3 — raw inputs, cold storage
 └── eval/               # Golden-query eval — NOT compiled (gate data + telemetry)
     ├── fixtures/       # regression.json + capability.json (drafted via /health-check eval)
     └── runs/           # <date>.jsonl — gate verdicts written by eval-score
-wiki/                   # L2 — compiled knowledge, loaded on demand
+wiki/                   # Compiled knowledge, loaded on demand
 private/                # Sensitive notes — never compiled into wiki
 ```
 

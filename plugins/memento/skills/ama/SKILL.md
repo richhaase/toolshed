@@ -62,8 +62,9 @@ Arguments are whatever follows the skill name in the user's request.
 
 ## Step 0: Read Entity Types registry
 
-Read the `## Entity Types` section from canonical `AGENTS.md`. If it is
-missing, stop and point the user to `memento-config`. Note which entity
+Run `../_shared/scripts/entity-registry "$MEMENTO_ROOT"` and read the
+`## Entity Types` section in the returned root-relative file. On error,
+stop and report the diagnostic. Note which entity
 types have `private_notes: yes` — observations about those entities
 route to `private/` instead of `sources/` in Step 5.
 
@@ -79,6 +80,10 @@ Read in parallel:
 
 Use Glob to spot entities mentioned across `sources/sessions/` and
 `sources/notes/` that do not yet have a wiki page.
+
+Before asking about a gap, check the topic against both the wiki and the
+latest records using [shared lookup](../_shared/references/lookup.md).
+Skip questions already answered in uncompiled sources.
 
 ## Step 2: Build the candidate question list
 
